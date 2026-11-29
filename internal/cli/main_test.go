@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -25,7 +25,7 @@ const securityToolsHelperEnv = "BRIEF_SECURITY_TOOLS_HELPER_ROOT"
 
 func TestScanDetectsSecurityActions(t *testing.T) {
 	if root := os.Getenv(securityToolsHelperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 
@@ -89,7 +89,7 @@ jobs:
 func TestScanUsesPathRoles(t *testing.T) {
 	const helperEnv = "BRIEF_ROLES_HELPER_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 	root := t.TempDir()
@@ -122,7 +122,7 @@ func TestScanUsesPathRoles(t *testing.T) {
 func TestScanReportsTypeScriptDeclarationOnly(t *testing.T) {
 	const helperEnv = "BRIEF_TYPESCRIPT_FILES_HELPER_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 
@@ -211,7 +211,7 @@ func TestScanReportsTypeScriptDeclarationOnly(t *testing.T) {
 
 func TestScanDefaultsBoundRecursiveDetection(t *testing.T) {
 	if root := os.Getenv(scanHelperRootEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 
@@ -247,7 +247,7 @@ func TestScanDefaultsBoundRecursiveDetection(t *testing.T) {
 
 func TestDiffAppliesScanOverrides(t *testing.T) {
 	if os.Getenv(diffHelperEnv) != "" {
-		cmdDiff([]string{"-scan-limit=-1", "HEAD"})
+		Run([]string{"diff", "-scan-limit=-1", "HEAD"})
 		return
 	}
 
@@ -273,7 +273,7 @@ func TestDiffAppliesScanOverrides(t *testing.T) {
 
 func TestDiffReportsYAMLResourceWithUppercaseExtension(t *testing.T) {
 	if os.Getenv(yamlResourceDiffHelperEnv) != "" {
-		cmdDiff([]string{"-json", "HEAD"})
+		Run([]string{"diff", "-json", "HEAD"})
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -306,7 +306,7 @@ func TestDiffReportsYAMLResourceWithUppercaseExtension(t *testing.T) {
 
 func TestDiffChangedFiles(t *testing.T) {
 	if args := os.Getenv(changedFilesDiffHelperEnv); args != "" {
-		cmdDiff(strings.Fields(args))
+		Run(append([]string{"diff"}, strings.Fields(args)...))
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -369,7 +369,7 @@ func TestDiffChangedFiles(t *testing.T) {
 
 func TestDiffExcludesDependencyLanguageForUnrelatedManifest(t *testing.T) {
 	if os.Getenv(dependencyLanguageDiffHelperEnv) != "" {
-		cmdDiff([]string{"-json", "HEAD"})
+		Run([]string{"diff", "-json", "HEAD"})
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -405,7 +405,7 @@ func TestDiffExcludesDependencyLanguageForUnrelatedManifest(t *testing.T) {
 
 func TestDiffRetainsDevelopmentToolForChangedYarnLock(t *testing.T) {
 	if os.Getenv(developmentToolDiffHelperEnv) != "" {
-		cmdDiff([]string{"-json", "HEAD"})
+		Run([]string{"diff", "-json", "HEAD"})
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -443,7 +443,7 @@ func TestDiffRetainsDevelopmentToolForChangedYarnLock(t *testing.T) {
 
 func TestDiffRetainsDependencyLanguageForNonASCIIManifest(t *testing.T) {
 	if os.Getenv(nonASCIIManifestDiffHelperEnv) != "" {
-		cmdDiff([]string{"-json", "HEAD"})
+		Run([]string{"diff", "-json", "HEAD"})
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -480,7 +480,7 @@ func TestDiffRetainsDependencyLanguageForNonASCIIManifest(t *testing.T) {
 
 func TestScanIncludeSubmodulesFlag(t *testing.T) {
 	if root := os.Getenv(submoduleHelperRootEnv); root != "" {
-		cmdScan([]string{"-json", "-include-submodules", root})
+		Run([]string{"-json", "-include-submodules", root})
 		return
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -521,7 +521,7 @@ func TestScanIncludeSubmodulesFlag(t *testing.T) {
 
 func TestDiffIncludeSubmodulesFlag(t *testing.T) {
 	if os.Getenv(submoduleDiffHelperEnv) != "" {
-		cmdDiff([]string{"-json", "-include-submodules", "HEAD"})
+		Run([]string{"diff", "-json", "-include-submodules", "HEAD"})
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {

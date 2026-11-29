@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 func TestScanNotebookFlag(t *testing.T) {
 	const helper = "BRIEF_NOTEBOOK_HELPER"
 	if root := os.Getenv(helper); root != "" {
-		cmdScan([]string{"-json", "-notebooks", root})
+		Run([]string{"-json", "-notebooks", root})
 		return
 	}
 	root := t.TempDir()

@@ -22,6 +22,8 @@ require (
 	github.com/git-pkgs/registries v0.14.0
 	github.com/git-pkgs/roles v0.1.4
 	github.com/klauspost/compress v1.20.5
+	github.com/spf13/cobra v1.10.2
+	github.com/spf13/pflag v1.0.10
 	github.com/ulikunitz/xz v0.5.17
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/term v0.48.0
@@ -38,6 +40,7 @@ require (
 	github.com/git-pkgs/vulns v0.2.4 // indirect
 	github.com/github/go-spdx/v2 v2.8.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/oapi-codegen/nullable v1.2.0 // indirect
 	github.com/oapi-codegen/runtime v1.7.0 // indirect
 	github.com/odvcencio/gotreesitter v0.57.0 // indirect

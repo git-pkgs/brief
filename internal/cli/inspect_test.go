@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"archive/tar"
@@ -38,9 +38,9 @@ func TestInspectMarkdownCommand(t *testing.T) {
 		for i, arg := range os.Args {
 			if arg == "--" {
 				if mode == "auto" {
-					cmdScan(os.Args[i+1:])
+					Run(os.Args[i+1:])
 				} else {
-					cmdInspect(os.Args[i+1:])
+					Run(append([]string{"inspect"}, os.Args[i+1:]...))
 				}
 				os.Exit(0)
 			}
@@ -208,7 +208,7 @@ func TestInspectPathTarZstd(t *testing.T) {
 
 func TestInspectCondaCommand(t *testing.T) {
 	if archive := os.Getenv(inspectCondaHelperEnv); archive != "" {
-		cmdInspect([]string{"-json", archive})
+		Run([]string{"inspect", "-json", archive})
 		os.Exit(0)
 	}
 
@@ -242,7 +242,7 @@ func TestInspectCondaCommand(t *testing.T) {
 func TestInspectTarGlobalPAXHeader(t *testing.T) {
 	const helperEnv = "BRIEF_INSPECT_PAX_HELPER"
 	if archive := os.Getenv(helperEnv); archive != "" {
-		cmdInspect([]string{"-json", archive})
+		Run([]string{"inspect", "-json", archive})
 		os.Exit(0)
 	}
 	var buf bytes.Buffer

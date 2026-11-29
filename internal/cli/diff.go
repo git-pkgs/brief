@@ -1,14 +1,15 @@
-package main
+package cli
 
 import (
 	"bytes"
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/spf13/cobra"
 
 	"github.com/git-pkgs/brief"
 	"github.com/git-pkgs/brief/detect"
@@ -16,19 +17,38 @@ import (
 	"github.com/git-pkgs/brief/report"
 )
 
-func cmdDiff(args []string) {
-	fs := flag.NewFlagSet("brief diff", flag.ExitOnError)
-	jsonFlag := fs.Bool("json", false, "Force JSON output")
-	humanFlag := fs.Bool("human", false, "Force human-readable output")
-	markdownFlag := fs.Bool("markdown", false, "Force markdown output")
-	verbose := fs.Bool("verbose", false, "Include breadcrumb/reference information")
-	category := fs.String("category", "", "Only report on specific category")
-	scanDepth := fs.Int("scan-depth", detect.DefaultScanDepth, "Max directory depth for recursive detection (0 = unlimited)")
-	scanLimit := fs.Int("scan-limit", detect.DefaultScanLimit, "Max filesystem entries to scan (0 = unlimited)")
-	lineCountTimeout := fs.Duration("line-count-timeout", detect.DefaultLineCountTimeout, "Max time for line counting (0 = unlimited)")
-	includeSubmodules := fs.Bool("include-submodules", false, "Include initialized Git submodule contents")
-	_ = fs.Parse(args)
+// diffOptions holds the flags of the diff subcommand.
+type diffOptions struct {
+	format   formatFlags
+	engine   engineFlags
+	category string
+	verbose  bool
+}
 
+func newDiffCmd() *cobra.Command {
+	var opts diffOptions
+	cmd := &cobra.Command{
+		Use:   "diff [ref1] [ref2]",
+		Short: "Detect only what changed between refs",
+		Long: `diff runs the same detection as the default command, then filters the report
+to the tools, languages and configuration relevant to the changed files.
+
+With no refs it compares the default branch to the working tree, including
+uncommitted changes. One ref compares that ref to the working tree, and two
+refs compare one to the other.`,
+		Run: func(_ *cobra.Command, args []string) {
+			diff(&opts, args)
+		},
+	}
+	fs := cmd.Flags()
+	opts.format.register(fs)
+	opts.engine.register(fs)
+	fs.BoolVar(&opts.verbose, "verbose", false, "Include breadcrumb/reference information")
+	fs.StringVar(&opts.category, "category", "", "Only report on specific category")
+	return cmd
+}
+
+func diff(opts *diffOptions, args []string) {
 	// Determine the project root (git toplevel).
 	root, err := gitToplevel()
 	if err != nil {
@@ -44,19 +64,19 @@ func cmdDiff(args []string) {
 	var diffRef string
 	includeUncommitted := false
 
-	switch fs.NArg() {
+	switch len(args) {
 	case 0:
 		// Default: compare against the default branch + uncommitted changes.
 		ref1 = detectDefaultBranch(root)
 		includeUncommitted = true
 		diffRef = ref1 + "..HEAD (+ uncommitted)"
 	case 1:
-		ref1 = fs.Arg(0)
+		ref1 = args[0]
 		includeUncommitted = true
 		diffRef = ref1 + " (+ uncommitted)"
 	case 2: //nolint:mnd // two refs
-		ref1 = fs.Arg(0)
-		ref2 = fs.Arg(1)
+		ref1 = args[0]
+		ref2 = args[1]
 		diffRef = ref1 + ".." + ref2
 	default:
 		_, _ = fmt.Fprintf(os.Stderr, "usage: brief diff [ref1] [ref2]\n")
@@ -89,10 +109,7 @@ func cmdDiff(args []string) {
 	}()
 
 	engine := detect.New(knowledgeBase, root)
-	engine.ScanDepth = *scanDepth
-	engine.ScanLimit = *scanLimit
-	engine.LineCountTimeout = *lineCountTimeout
-	engine.IncludeSubmodules = *includeSubmodules
+	opts.engine.apply(engine)
 	r, err := engine.Run()
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -107,20 +124,20 @@ func cmdDiff(args []string) {
 	filterFiles := engine.ExpandSubmoduleChanges(changedFiles)
 	r = detect.FilterByChangedFiles(r, knowledgeBase, filterFiles)
 
-	if *category != "" {
-		r = filterCategory(r, *category)
+	if opts.category != "" {
+		r = filterCategory(r, opts.category)
 	}
 
-	switch {
-	case *markdownFlag:
-		report.Markdown(os.Stdout, r, *verbose)
-	case *jsonFlag || (!*humanFlag && !isTTY()):
+	switch opts.format.format() {
+	case formatMarkdown:
+		report.Markdown(os.Stdout, r, opts.verbose)
+	case formatJSON:
 		if err := report.JSON(os.Stdout, r); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "error writing JSON: %v\n", err)
 			os.Exit(1)
 		}
 	default:
-		report.Human(os.Stdout, r, *verbose)
+		report.Human(os.Stdout, r, opts.verbose)
 	}
 }
 

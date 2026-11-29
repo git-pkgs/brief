@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,16 +17,14 @@ import (
 const cliHelperEnv = "BRIEF_CLI_HELPER"
 
 // TestCLIHelper is not a test: runCLI re-executes the test binary with
-// cliHelperEnv set so main() parses the arguments after "--".
+// cliHelperEnv set so Run parses the arguments after "--".
 func TestCLIHelper(t *testing.T) {
 	if os.Getenv(cliHelperEnv) == "" {
 		return
 	}
 	for i, arg := range os.Args {
 		if arg == "--" {
-			os.Args = append([]string{"brief"}, os.Args[i+1:]...)
-			main()
-			os.Exit(0)
+			os.Exit(Run(os.Args[i+1:]))
 		}
 	}
 	t.Fatal("missing helper arguments")
@@ -67,6 +66,7 @@ func cliFixture(t *testing.T) string {
 	writeScanFixture(t, root, "main.go", "package main\n\nfunc main() {}\n")
 	// A directory sharing a subcommand's name, for the dispatch cases.
 	writeScanFixture(t, root, "list/go.mod", "module example.com/list\n\ngo 1.22\n")
+	writeScanFixture(t, root, "completion/go.mod", "module example.com/completion\n\ngo 1.22\n")
 	return root
 }
 
@@ -111,6 +111,7 @@ func TestCLIInvocations(t *testing.T) {
 		{name: "version", args: []string{"-version"}, stdout: equals("brief " + brief.Version + "\n")},
 		{name: "help", args: []string{"-h"}},
 		{name: "subcommand name after a flag is a path", args: []string{"--json", "list"}, stdout: isJSONObject},
+		{name: "completion after a flag is a path", args: []string{"--json", "completion"}, stdout: isJSONObject},
 
 		{name: "list tools", args: []string{"list", "tools"}, stdout: isJSONArray},
 		{name: "list ecosystems", args: []string{"list", "ecosystems"}, stdout: isJSONArray},
@@ -144,8 +145,8 @@ func TestCLIInvocations(t *testing.T) {
 
 func TestCLIUnknownFlagExitsTwo(t *testing.T) {
 	root := cliFixture(t)
-	for _, sub := range []string{"", "list", "enrich", "diff", "missing", "threat-model", "sinks", "outline", "inspect"} {
-		for _, flag := range []string{"-nope", "--nope"} {
+	for _, sub := range []string{"", "list", "enrich", "diff", "missing", "threat-model", "sinks", "outline", "inspect", "schema"} {
+		for _, flag := range []string{"-nope", "--nope", "-hh", "-test.typo", "---version"} {
 			args := []string{flag}
 			if sub != "" {
 				args = []string{sub, flag}
@@ -159,8 +160,107 @@ func TestCLIUnknownFlagExitsTwo(t *testing.T) {
 	}
 }
 
-// Every flag is accepted with one dash or two, and with a separate or
-// attached value.
+func TestCLIHelp(t *testing.T) {
+	root := cliFixture(t)
+
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"help flag", []string{"--help"}, "threat-model"},
+		{"single-dash help flag", []string{"-help"}, "threat-model"},
+		{"short help flag", []string{"-h"}, "threat-model"},
+		{"double-dash short help flag", []string{"--h"}, "threat-model"},
+		{"help flag after a path", []string{root, "--help"}, "threat-model"},
+		{"help command", []string{"help"}, "threat-model"},
+		{"help for a subcommand", []string{"help", "list"}, "brief list <tools|ecosystems>"},
+		{"subcommand help flag", []string{"list", "-help"}, "brief list <tools|ecosystems>"},
+		{"completion", []string{"completion", "bash"}, "bash completion"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res := runCLI(t, root, tt.args...)
+			if res.exit != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", res.exit, res.stderr)
+			}
+			if !strings.Contains(res.stdout, tt.want) {
+				t.Errorf("stdout does not contain %q:\n%s", tt.want, res.stdout)
+			}
+		})
+	}
+
+	t.Run("usage after a bad flag lists subcommands", func(t *testing.T) {
+		res := runCLI(t, root, "--nope")
+		if !strings.Contains(res.stderr, "threat-model") {
+			t.Errorf("stderr does not list subcommands:\n%s", res.stderr)
+		}
+	})
+}
+
+func TestCLIShellCompletion(t *testing.T) {
+	root := cliFixture(t)
+
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"subcommands", []string{""}, "threat-model\t"},
+		{"path keeps filename completion", []string{"./li"}, ":0\n"},
+		{"flag after a single-dash flag", []string{"-json", "--scan-d"}, "--scan-depth\t"},
+		{"subcommand flag after a single-dash flag", []string{"outline", "-xml", "--max-f"}, "--max-files\t"},
+		{"flag after a path named like a subcommand", []string{"--json", "list", "--scan-d"}, "--scan-depth\t"},
+		{"shells for the completion command", []string{"completion", ""}, "bash\t"},
+		{"commands for the help command", []string{"help", ""}, "threat-model\t"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res := runCLI(t, root, append([]string{"__complete"}, tt.args...)...)
+			if res.exit != 0 {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", res.exit, res.stderr)
+			}
+			if !strings.Contains(res.stdout, tt.want) {
+				t.Errorf("stdout does not contain %q:\n%s", tt.want, res.stdout)
+			}
+		})
+	}
+}
+
+func TestNormalizeArgs(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"single dash", []string{"-json", "."}, []string{"--json", "."}},
+		{"double dash", []string{"--json", "."}, []string{"--json", "."}},
+		{"attached value", []string{"-category=test"}, []string{"--category=test"}},
+		{"separate value", []string{"-category", "test"}, []string{"--category", "test"}},
+		{"negative value", []string{"-depth", "-1"}, []string{"--depth", "-1"}},
+		{"value that looks like a flag", []string{"-category", "-json"}, []string{"--category", "-json"}},
+		{"after a path", []string{".", "-json"}, []string{".", "--json"}},
+		{"after the terminator", []string{"--", "-json"}, []string{"--", "-json"}},
+		{"help", []string{"-help"}, []string{"--help"}},
+		{"shorthand", []string{"-h"}, []string{"-h"}},
+		{"unknown flag", []string{"-nope"}, []string{"--nope"}},
+		{"repeated shorthand", []string{"-hh"}, []string{"--hh"}},
+		{"go test flag", []string{"-test.typo"}, []string{"--test.typo"}},
+		{"double-dash shorthand", []string{"--h"}, []string{"--help"}},
+		{"lone dash", []string{"-"}, []string{"-"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := normalizeArgs(newScanCmd(), tt.args)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("normalizeArgs(%q) = %q, want %q", tt.args, got, tt.want)
+			}
+		})
+	}
+}
+
+// Every flag is accepted with one dash or two, with a separate or attached
+// value, and before or after the path.
 func TestCLIFlagSpellingsAgree(t *testing.T) {
 	root := cliFixture(t)
 	archive := writeZip(t, map[string]string{"README.txt": "example package\n"})
@@ -170,7 +270,7 @@ func TestCLIFlagSpellingsAgree(t *testing.T) {
 		spelling [][]string
 	}{
 		{"version", [][]string{{"-version"}, {"--version"}}},
-		{"scan json", [][]string{{"-json", root}, {"--json", root}, {"-json=true", root}}},
+		{"scan json", [][]string{{"-json", root}, {"--json", root}, {"-json=true", root}, {root, "-json"}, {root, "--json"}}},
 		{"scan markdown", [][]string{{"-markdown", root}, {"--markdown", root}}},
 		{"scan category", [][]string{
 			{"-json", "-category", "language", root},

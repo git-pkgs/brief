@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 func TestScanResourceVariants(t *testing.T) {
 	const helperEnv = "BRIEF_RESOURCE_VARIANTS_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 	for _, tt := range []struct {

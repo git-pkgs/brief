@@ -17,7 +17,7 @@ require (
 	github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8
 	github.com/git-pkgs/magic v0.6.0
 	github.com/git-pkgs/manifests v0.14.0
-	github.com/git-pkgs/outline v0.2.4
+	github.com/git-pkgs/outline v0.2.5
 	github.com/git-pkgs/purl v0.2.1
 	github.com/git-pkgs/registries v0.13.2
 	github.com/git-pkgs/roles v0.1.4
@@ -40,7 +40,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/oapi-codegen/nullable v1.2.0 // indirect
 	github.com/oapi-codegen/runtime v1.7.0 // indirect
-	github.com/odvcencio/gotreesitter v0.56.0 // indirect
+	github.com/odvcencio/gotreesitter v0.57.0 // indirect
 	github.com/package-url/packageurl-go v0.1.7 // indirect
 	github.com/pandatix/go-cvss v0.6.4 // indirect
 	golang.org/x/sys v0.50.0 // indirect

@@ -9,7 +9,7 @@ require (
 	github.com/git-pkgs/archives v0.11.0
 	github.com/git-pkgs/bibtex v0.1.0
 	github.com/git-pkgs/citation v0.1.0
-	github.com/git-pkgs/clone v0.7.6
+	github.com/git-pkgs/clone v0.7.8
 	github.com/git-pkgs/codemeta v0.3.0
 	github.com/git-pkgs/enrichment v0.7.5
 	github.com/git-pkgs/forge v0.11.0

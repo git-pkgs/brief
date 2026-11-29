@@ -177,54 +177,20 @@ func gitChangedFiles(ctx context.Context, root, ref1, ref2 string, includeUncomm
 	}
 
 	if ref2 != "" {
-		// Two-ref diff: just diff between the two.
-		cmd := exec.CommandContext(ctx, "git", "diff", "--name-only", "-z", ref1+"..."+ref2)
-		cmd.Dir = root
-		out, err := cmd.Output()
+		out, err := gitDiffNames(ctx, root, ref1, ref2)
 		if err != nil {
-			// Try two-dot diff if three-dot fails.
-			cmd = exec.CommandContext(ctx, "git", "diff", "--name-only", "-z", ref1, ref2)
-			cmd.Dir = root
-			out, err = cmd.Output()
-			if err != nil {
-				return nil, fmt.Errorf("git diff %s %s: %w", ref1, ref2, err)
-			}
+			return nil, fmt.Errorf("git diff %s %s: %w", ref1, ref2, err)
 		}
 		addFiles(out)
 	} else {
-		// Compare ref1 to HEAD.
-		cmd := exec.CommandContext(ctx, "git", "diff", "--name-only", "-z", ref1+"...HEAD")
-		cmd.Dir = root
-		out, err := cmd.Output()
+		out, err := gitDiffNames(ctx, root, ref1, "HEAD")
 		if err != nil {
-			cmd = exec.CommandContext(ctx, "git", "diff", "--name-only", "-z", ref1, "HEAD")
-			cmd.Dir = root
-			out, err = cmd.Output()
-			if err != nil {
-				return nil, fmt.Errorf("git diff %s: %w", ref1, err)
-			}
+			return nil, fmt.Errorf("git diff %s: %w", ref1, err)
 		}
 		addFiles(out)
 
 		if includeUncommitted {
-			// Staged changes.
-			cmd = exec.CommandContext(ctx, "git", "diff", "--name-only", "-z", "--cached")
-			cmd.Dir = root
-			if out, err := cmd.Output(); err == nil {
-				addFiles(out)
-			}
-
-			// Unstaged changes.
-			cmd = exec.CommandContext(ctx, "git", "diff", "--name-only", "-z")
-			cmd.Dir = root
-			if out, err := cmd.Output(); err == nil {
-				addFiles(out)
-			}
-
-			// Untracked files.
-			cmd = exec.CommandContext(ctx, "git", "ls-files", "--others", "--exclude-standard", "-z")
-			cmd.Dir = root
-			if out, err := cmd.Output(); err == nil {
+			for _, out := range gitUncommittedNames(ctx, root) {
 				addFiles(out)
 			}
 		}
@@ -240,6 +206,36 @@ func gitChangedFiles(ctx context.Context, root, ref1, ref2 string, includeUncomm
 	}
 
 	return files, nil
+}
+
+// gitDiffNames lists the files changed between the merge base of from and
+// to, and to. It falls back to a direct comparison if that fails.
+func gitDiffNames(ctx context.Context, root, from, to string) ([]byte, error) {
+	out, err := gitOutput(ctx, root, "diff", "--name-only", "-z", from+"..."+to)
+	if err == nil {
+		return out, nil
+	}
+	return gitOutput(ctx, root, "diff", "--name-only", "-z", from, to)
+}
+
+// gitUncommittedNames lists staged, unstaged and untracked files.
+func gitUncommittedNames(ctx context.Context, root string) [][]byte {
+	var outputs [][]byte
+	add := func(out []byte, err error) {
+		if err == nil {
+			outputs = append(outputs, out)
+		}
+	}
+	add(gitOutput(ctx, root, "diff", "--name-only", "-z", "--cached"))
+	add(gitOutput(ctx, root, "diff", "--name-only", "-z"))
+	add(gitOutput(ctx, root, "ls-files", "--others", "--exclude-standard", "-z"))
+	return outputs
+}
+
+func gitOutput(ctx context.Context, root string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = root
+	return cmd.Output()
 }
 
 // gitCommitLog returns oneline commit summaries between two refs.

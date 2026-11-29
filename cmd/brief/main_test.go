@@ -20,6 +20,7 @@ const nonASCIIManifestDiffHelperEnv = "BRIEF_NON_ASCII_MANIFEST_DIFF_HELPER"
 const submoduleHelperRootEnv = "BRIEF_SUBMODULE_HELPER_ROOT"
 const submoduleDiffHelperEnv = "BRIEF_SUBMODULE_DIFF_HELPER"
 const yamlResourceDiffHelperEnv = "BRIEF_YAML_RESOURCE_DIFF_HELPER"
+const changedFilesDiffHelperEnv = "BRIEF_CHANGED_FILES_DIFF_HELPER"
 const securityToolsHelperEnv = "BRIEF_SECURITY_TOOLS_HELPER_ROOT"
 
 func TestScanDetectsSecurityActions(t *testing.T) {
@@ -300,6 +301,69 @@ func TestDiffReportsYAMLResourceWithUppercaseExtension(t *testing.T) {
 	}
 	if !reportHasTool(&report, "infrastructure", "Argo CD") {
 		t.Fatalf("tools = %+v, want Argo CD from changed manifest.YAML", report.Tools)
+	}
+}
+
+func TestDiffChangedFiles(t *testing.T) {
+	if args := os.Getenv(changedFilesDiffHelperEnv); args != "" {
+		cmdDiff(strings.Fields(args))
+		os.Exit(0)
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+
+	dir := t.TempDir()
+	initGitScanFixture(t, dir)
+	writeScanFixture(t, dir, "README.md", "# Example\n")
+	runGitFixture(t, dir, "add", "README.md")
+	runGitFixture(t, dir, "commit", "-q", "-m", "initial")
+	writeScanFixture(t, dir, "committed.go", "package main\n")
+	runGitFixture(t, dir, "add", "committed.go")
+	runGitFixture(t, dir, "commit", "-q", "-m", "second")
+	// staged.go shows up in both the staged and the unstaged listing.
+	writeScanFixture(t, dir, "staged.go", "package main\n")
+	runGitFixture(t, dir, "add", "staged.go")
+	writeScanFixture(t, dir, "staged.go", "package main\n\nfunc main() {}\n")
+	writeScanFixture(t, dir, "README.md", "# Example\n\nChanged.\n")
+	writeScanFixture(t, dir, "untracked.go", "package main\n")
+
+	// A commit of the empty tree with no parent, so it shares no merge base
+	// with HEAD.
+	const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+	commitTree := exec.Command("git", "commit-tree", emptyTree, "-m", "unrelated")
+	commitTree.Dir = dir
+	unrelated, err := commitTree.Output()
+	if err != nil {
+		t.Fatalf("git commit-tree: %v", err)
+	}
+	runGitFixture(t, dir, "tag", "unrelated", strings.TrimSpace(string(unrelated)))
+
+	tests := []struct {
+		args string
+		want []string
+	}{
+		{"-json HEAD~1", []string{"committed.go", "staged.go", "README.md", "untracked.go"}},
+		{"-json HEAD~1 HEAD", []string{"committed.go"}},
+		{"-json HEAD unrelated", []string{"README.md", "committed.go"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.args, func(t *testing.T) {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestDiffChangedFiles$")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), changedFilesDiffHelperEnv+"="+tt.args)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("diff command failed: %v", err)
+			}
+			var report brief.Report
+			if err := json.Unmarshal(out, &report); err != nil {
+				t.Fatalf("parsing diff output: %v\n%s", err, out)
+			}
+			if !slices.Equal(report.ChangedFiles, tt.want) {
+				t.Errorf("changed files = %q, want %q", report.ChangedFiles, tt.want)
+			}
+		})
 	}
 }
 

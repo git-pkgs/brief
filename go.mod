@@ -19,7 +19,7 @@ require (
 	github.com/git-pkgs/manifests v0.14.0
 	github.com/git-pkgs/outline v0.2.5
 	github.com/git-pkgs/purl v0.2.1
-	github.com/git-pkgs/registries v0.13.2
+	github.com/git-pkgs/registries v0.14.0
 	github.com/git-pkgs/roles v0.1.4
 	github.com/klauspost/compress v1.20.4
 	github.com/ulikunitz/xz v0.5.17
@@ -32,7 +32,7 @@ require (
 	github.com/bazelbuild/buildtools v0.0.0-20260904073137-eaa4d125b423 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
 	github.com/ecosyste-ms/ecosystems-go v0.5.0 // indirect
-	github.com/git-pkgs/pom v0.1.8 // indirect
+	github.com/git-pkgs/pom v0.1.9 // indirect
 	github.com/git-pkgs/spdx v0.3.6 // indirect
 	github.com/git-pkgs/vers v0.7.2 // indirect
 	github.com/git-pkgs/vulns v0.2.4 // indirect

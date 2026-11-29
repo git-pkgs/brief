@@ -84,11 +84,12 @@ func cmdInspect(args []string) {
 		os.Exit(1)
 	}
 
-	if *markdownFlag {
+	switch {
+	case *markdownFlag:
 		report.ArtifactMarkdown(os.Stdout, art)
-	} else if *jsonFlag || (!*humanFlag && !isTTY()) {
+	case *jsonFlag || (!*humanFlag && !isTTY()):
 		writeJSONOrExit(report.ArtifactJSON(os.Stdout, art))
-	} else {
+	default:
 		report.ArtifactHuman(os.Stdout, art)
 	}
 }

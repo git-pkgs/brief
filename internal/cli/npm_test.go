@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 func TestScanCompactNPMLockfile(t *testing.T) {
 	const helperEnv = "BRIEF_COMPACT_NPM_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 

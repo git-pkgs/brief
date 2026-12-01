@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -19,11 +19,11 @@ func TestCitationCLIHelper(_ *testing.T) {
 	mode := os.Getenv("BRIEF_CITATION_MODE")
 	switch mode {
 	case "schema":
-		cmdSchema()
+		Run([]string{"schema"})
 	case "diff":
-		cmdDiff([]string{"--json", "HEAD"})
+		Run([]string{"diff", "--json", "HEAD"})
 	default:
-		cmdScan(append(strings.Fields(mode), root))
+		Run(append(strings.Fields(mode), root))
 	}
 	os.Exit(0)
 }

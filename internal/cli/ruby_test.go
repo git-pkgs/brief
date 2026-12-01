@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 func TestScanRubyPackageManagers(t *testing.T) {
 	const helperEnv = "BRIEF_RUBY_PACKAGE_MANAGER_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 	for _, tt := range []struct {

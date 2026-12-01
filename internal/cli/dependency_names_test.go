@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 func TestScanPyPIDependencyNames(t *testing.T) {
 	const helperEnv = "BRIEF_PYPI_NAMES_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 	root, err := filepath.Abs("../../testdata/pypi-names-project")
@@ -38,7 +38,7 @@ func TestScanPyPIDependencyNames(t *testing.T) {
 func TestDiffPyPIDependencyNames(t *testing.T) {
 	const helperEnv = "BRIEF_DIFF_PYPI_NAMES"
 	if os.Getenv(helperEnv) != "" {
-		cmdDiff([]string{"-json", "HEAD"})
+		Run([]string{"diff", "-json", "HEAD"})
 		os.Exit(0)
 	}
 	if _, err := exec.LookPath("git"); err != nil {

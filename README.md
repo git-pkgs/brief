@@ -56,7 +56,11 @@ brief outline [flags] [path|url]  Pack source tree into one document for an LLM
 brief list tools                  All tools in the knowledge base
 brief list ecosystems             Supported ecosystems
 brief schema                      JSON output schema
+brief completion <shell>          Completion script for bash, zsh, fish or powershell
+brief help [command]              Help for any command
 ```
+
+A subcommand has to be the first argument. Anywhere else the same word is a path, so `brief --json list` scans a directory called `list`, and `brief ./help` scans one called `help`. Flags can go before or after the path and are accepted with one dash or two.
 
 Works on local paths, git URLs, and registry packages:
 

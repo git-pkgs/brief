@@ -1,9 +1,8 @@
-package main
+package cli
 
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,44 +19,49 @@ import (
 	"github.com/git-pkgs/enrichment"
 	"github.com/git-pkgs/enrichment/endoflife"
 	"github.com/git-pkgs/enrichment/scorecard"
+	"github.com/spf13/cobra"
 )
 
-func cmdEnrich(args []string) {
-	fs := flag.NewFlagSet("brief enrich", flag.ExitOnError)
-	jsonFlag := fs.Bool("json", false, "Force JSON output")
-	humanFlag := fs.Bool("human", false, "Force human-readable output")
-	markdownFlag := fs.Bool("markdown", false, "Force markdown output")
-	verbose := fs.Bool("verbose", false, "Include breadcrumb/reference information")
-	keep := fs.Bool("keep", false, "Keep downloaded remote source")
-	depth := fs.Int("depth", -1, "Git clone depth (0 = full clone, default shallow)")
-	dir := fs.String("dir", "", "Directory to clone remote source into")
-	cache := fs.String("cache", "", "Persistent shallow cache for HTTPS remotes (incompatible with -depth 0 and -dir)")
-	scanDepth := fs.Int("scan-depth", detect.DefaultScanDepth, "Max directory depth for recursive detection (0 = unlimited)")
-	scanLimit := fs.Int("scan-limit", detect.DefaultScanLimit, "Max filesystem entries to scan (0 = unlimited)")
-	lineCountTimeout := fs.Duration("line-count-timeout", detect.DefaultLineCountTimeout, "Max time for line counting (0 = unlimited)")
-	skip := fs.String("skip", "", "Additional directories to skip, comma-separated")
-	includeSubmodules := fs.Bool("include-submodules", false, "Include initialized Git submodule contents")
-	_ = fs.Parse(args)
+// enrichOptions holds the flags of the enrich subcommand.
+type enrichOptions struct {
+	format  formatFlags
+	engine  engineFlags
+	remote  remoteFlags
+	skip    string
+	verbose bool
+}
 
-	path := "."
-	if fs.NArg() > 0 {
-		path = fs.Arg(0)
+func newEnrichCmd() *cobra.Command {
+	var opts enrichOptions
+	cmd := &cobra.Command{
+		Use:   "enrich [path | url]",
+		Short: "Detect and enrich with external data",
+		Long: `enrich runs the default scan, then fetches metadata about the project from
+external APIs: the packages it publishes, their download counts and
+dependents, runtime end-of-life status and OpenSSF Scorecard.`,
+		Run: func(_ *cobra.Command, args []string) {
+			runEnrichCmd(&opts, pathArg(args))
+		},
 	}
+	fs := cmd.Flags()
+	opts.format.register(fs)
+	opts.engine.register(fs)
+	opts.remote.register(fs)
+	registerSkip(fs, &opts.skip)
+	fs.BoolVar(&opts.verbose, "verbose", false, "Include breadcrumb/reference information")
+	return cmd
+}
 
-	src, err := remote.Resolve(context.Background(), path, remote.Options{
-		Keep:  *keep,
-		Depth: *depth,
-		Dir:   *dir,
-		Cache: *cache,
-	})
+func runEnrichCmd(opts *enrichOptions, path string) {
+	src, err := remote.Resolve(context.Background(), path, opts.remote.options())
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 
 	code := runEnrich(
-		src.Dir, *scanDepth, *scanLimit, *lineCountTimeout, *skip,
-		*includeSubmodules, *jsonFlag, *humanFlag, *markdownFlag, *verbose,
+		src.Dir, opts.engine.scanDepth, opts.engine.scanLimit, opts.engine.lineCountTimeout, opts.skip,
+		opts.engine.includeSubmodules, opts.format.json, opts.format.human, opts.format.markdown, opts.verbose,
 	)
 	src.Cleanup()
 	os.Exit(code)

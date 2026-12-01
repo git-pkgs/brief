@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"archive/tar"
@@ -9,7 +9,6 @@ import (
 	stdbin "encoding/binary"
 	"encoding/hex"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"io/fs"
@@ -24,6 +23,7 @@ import (
 	"github.com/git-pkgs/archives"
 	"github.com/git-pkgs/magic"
 	"github.com/klauspost/compress/zstd"
+	"github.com/spf13/cobra"
 	"github.com/ulikunitz/xz"
 
 	"github.com/git-pkgs/brief"
@@ -64,30 +64,40 @@ var (
 	errArchiveDuplicatePath = errors.New("archive contains duplicate file path")
 )
 
-func cmdInspect(args []string) {
+func newInspectCmd() *cobra.Command {
+	var format formatFlags
+	cmd := &cobra.Command{
+		Use:   "inspect <archive-or-object>",
+		Short: "Inspect native objects in a binary or archive",
+		Long: `inspect reports the format, architecture, linked libraries and build metadata
+of native objects in binaries and package archives. It accepts ELF, Mach-O,
+PE, zip, tar, gzip, bzip2, xz and zstd inputs, including wheels, gems, JARs
+and conda packages.`,
+		Run: func(_ *cobra.Command, args []string) {
+			if len(args) == 0 {
+				_, _ = fmt.Fprintln(os.Stderr, "usage: brief inspect <archive-or-object>")
+				os.Exit(1)
+			}
+			inspect(&format, args[0])
+		},
+	}
+	format.register(cmd.Flags())
+	return cmd
+}
+
+func inspect(format *formatFlags, path string) {
 	enableInspectGC()
 
-	fs := flag.NewFlagSet("brief inspect", flag.ExitOnError)
-	jsonFlag := fs.Bool("json", false, "Force JSON output")
-	humanFlag := fs.Bool("human", false, "Force human-readable output")
-	markdownFlag := fs.Bool("markdown", false, "Force markdown output")
-	_ = fs.Parse(args)
-
-	if fs.NArg() == 0 {
-		_, _ = fmt.Fprintln(os.Stderr, "usage: brief inspect <archive-or-object>")
-		os.Exit(1)
-	}
-
-	art, err := inspectPath(fs.Arg(0))
+	art, err := inspectPath(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 
-	switch {
-	case *markdownFlag:
+	switch format.format() {
+	case formatMarkdown:
 		report.ArtifactMarkdown(os.Stdout, art)
-	case *jsonFlag || (!*humanFlag && !isTTY()):
+	case formatJSON:
 		writeJSONOrExit(report.ArtifactJSON(os.Stdout, art))
 	default:
 		report.ArtifactHuman(os.Stdout, art)
@@ -820,24 +830,8 @@ func isPEFile(f *os.File, size int64) bool {
 	return bytes.Equal(signature[:], []byte{'P', 'E', 0, 0})
 }
 
-// inspectAutoArgs builds the argument slice for an auto-routed inspect call
-// from cmdScan's already-parsed shared flags.
-func inspectAutoArgs(jsonFlag, humanFlag, markdownFlag bool, path string) []string {
-	var args []string
-	if jsonFlag {
-		args = append(args, "-json")
-	}
-	if humanFlag {
-		args = append(args, "-human")
-	}
-	if markdownFlag {
-		args = append(args, "-markdown")
-	}
-	return append(args, "--", path)
-}
-
 // shouldAutoInspect reports whether the default command should route path to
-// cmdInspect: it is a regular file whose header is a native object or archive.
+// inspect: it is a regular file whose header is a native object or archive.
 func shouldAutoInspect(path string) bool {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {

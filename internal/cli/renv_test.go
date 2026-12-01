@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -14,7 +14,7 @@ func TestScanRenvLockfile(t *testing.T) {
 	// https://github.com/git-pkgs/brief/issues/214
 	const helperEnv = "BRIEF_RENV_LOCKFILE_ROOT"
 	if root := os.Getenv(helperEnv); root != "" {
-		cmdScan([]string{"-json", root})
+		Run([]string{"-json", root})
 		return
 	}
 

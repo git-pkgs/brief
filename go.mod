@@ -19,7 +19,7 @@ require (
 	github.com/git-pkgs/manifests v0.15.0
 	github.com/git-pkgs/outline v0.2.5
 	github.com/git-pkgs/purl v0.2.1
-	github.com/git-pkgs/registries v0.14.0
+	github.com/git-pkgs/registries v0.15.0
 	github.com/git-pkgs/roles v0.1.4
 	github.com/klauspost/compress v1.20.5
 	github.com/spf13/cobra v1.10.2
@@ -30,9 +30,11 @@ require (
 )
 
 require (
+	github.com/ProtonMail/go-crypto v1.5.2 // indirect
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/bazelbuild/buildtools v0.0.0-20260904073137-eaa4d125b423 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.6 // indirect
 	github.com/ecosyste-ms/ecosystems-go v0.5.0 // indirect
 	github.com/git-pkgs/pom v0.1.9 // indirect
@@ -48,5 +50,6 @@ require (
 	github.com/package-url/packageurl-go v0.1.7 // indirect
 	github.com/pandatix/go-cvss v0.6.4 // indirect
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect
+	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 )

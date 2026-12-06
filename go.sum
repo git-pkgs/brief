@@ -29,8 +29,8 @@ github.com/git-pkgs/enrichment v0.7.5 h1:jbfFzf7+HSS7el8AuMri4vHXq2izIIZDVIU0uYI
 github.com/git-pkgs/enrichment v0.7.5/go.mod h1:TbxC/nGQN96YCbdoiDs8a9z3gk2zXmLVS1989/jvnsU=
 github.com/git-pkgs/forge v0.11.0 h1:Tpp8WXB4Brb9IRfx/BosLCVJJclOJ2CpBBvNdf2FwRs=
 github.com/git-pkgs/forge v0.11.0/go.mod h1:n2PiPQNwZPUKQpKudSbCiwiNNTiXe+1CU8TEcxvMh2c=
-github.com/git-pkgs/gitignore v1.3.0 h1:/lcTRp3QYzZDG1CyCLBZO2gxMb6oQWC5EnttSQg4zmU=
-github.com/git-pkgs/gitignore v1.3.0/go.mod h1:zleLGZ4PhQrUXrJSsVQWKoeEllEjJH49+DjyKpzIFPM=
+github.com/git-pkgs/gitignore v1.4.0 h1:7nSiAES9qzyeXB8P9a/cxhvDlmQPCYyN48tKGZSeC6M=
+github.com/git-pkgs/gitignore v1.4.0/go.mod h1:zleLGZ4PhQrUXrJSsVQWKoeEllEjJH49+DjyKpzIFPM=
 github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8 h1:zT8x522Q2ldx0AexnfXNXI3FmPphc8m+430ha3eDTIQ=
 github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8/go.mod h1:TK8t/MUqhXAV7Jtw9qBl4/QrfE3LOyJiUajuqFTWa80=
 github.com/git-pkgs/magic v0.6.0 h1:fINPe67FEIaFRVlZzhOIDClMkm+gftBroBENa8bHSxQ=

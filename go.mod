@@ -6,7 +6,7 @@ toolchain go1.27.3
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/git-pkgs/archives v0.11.0
+	github.com/git-pkgs/archives v0.12.0
 	github.com/git-pkgs/bibtex v0.1.0
 	github.com/git-pkgs/citation v0.1.0
 	github.com/git-pkgs/clone v0.7.8

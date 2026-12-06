@@ -16,7 +16,7 @@ require (
 	github.com/git-pkgs/gitignore v1.3.0
 	github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8
 	github.com/git-pkgs/magic v0.6.0
-	github.com/git-pkgs/manifests v0.14.0
+	github.com/git-pkgs/manifests v0.15.0
 	github.com/git-pkgs/outline v0.2.5
 	github.com/git-pkgs/purl v0.2.1
 	github.com/git-pkgs/registries v0.14.0

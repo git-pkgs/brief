@@ -18,7 +18,7 @@ require (
 	github.com/git-pkgs/magic v0.6.0
 	github.com/git-pkgs/manifests v0.15.0
 	github.com/git-pkgs/outline v0.2.5
-	github.com/git-pkgs/purl v0.2.1
+	github.com/git-pkgs/purl v0.3.0
 	github.com/git-pkgs/registries v0.15.0
 	github.com/git-pkgs/roles v0.1.4
 	github.com/klauspost/compress v1.20.5

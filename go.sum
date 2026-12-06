@@ -35,8 +35,8 @@ github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8 h1:zT8x522Q2l
 github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8/go.mod h1:TK8t/MUqhXAV7Jtw9qBl4/QrfE3LOyJiUajuqFTWa80=
 github.com/git-pkgs/magic v0.6.0 h1:fINPe67FEIaFRVlZzhOIDClMkm+gftBroBENa8bHSxQ=
 github.com/git-pkgs/magic v0.6.0/go.mod h1:SXOqcsNmbmpZjJZHEEWnwxprbsFvpwWgTAZrgXp4Jm4=
-github.com/git-pkgs/manifests v0.14.0 h1:UE+kxktTLN77XiaklhlhzG0zD8GAd/g2lOjQepO6LYI=
-github.com/git-pkgs/manifests v0.14.0/go.mod h1:+yP/Ivk5j9MDfs7G70BlzxWnFB8q+kFOWtbLhXd+OT0=
+github.com/git-pkgs/manifests v0.15.0 h1:edAM9HHgz5WGh3FecOuboyTxL6rmPJLMvLFLkrHTr/A=
+github.com/git-pkgs/manifests v0.15.0/go.mod h1:5F112qy7S2rPYwQ3KZ7ijt6qtTjtq0sXKDYPT9BYuk0=
 github.com/git-pkgs/outline v0.2.5 h1:khpMW1RJ+D6wEyyEBtxqKiA+kLujiZiqPrnDm9T+Qd0=
 github.com/git-pkgs/outline v0.2.5/go.mod h1:fhWS97NJmNWiY3s3BCaRB0cKCTrcjc8hDtiF/ntCthM=
 github.com/git-pkgs/pom v0.1.9 h1:gP7nqAS+UXITeRXjHhpyrMHRl9K3sRRBzRLV3+TeqHU=

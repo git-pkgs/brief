@@ -16,7 +16,7 @@ require (
 	github.com/git-pkgs/gitignore v1.4.0
 	github.com/git-pkgs/licenses v0.10.1-0.20261107154534-00c5bf03ade8
 	github.com/git-pkgs/magic v0.6.0
-	github.com/git-pkgs/manifests v0.15.0
+	github.com/git-pkgs/manifests v0.16.0
 	github.com/git-pkgs/outline v0.2.5
 	github.com/git-pkgs/purl v0.3.0
 	github.com/git-pkgs/registries v0.15.0
@@ -32,8 +32,8 @@ require (
 require (
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
-	github.com/bazelbuild/buildtools v0.0.0-20260904073137-eaa4d125b423 // indirect
-	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
+	github.com/bazel-contrib/buildtools/v10 v10.2.0 // indirect
+	github.com/bmatcuk/doublestar/v4 v4.10.7 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.6 // indirect
 	github.com/ecosyste-ms/ecosystems-go v0.5.0 // indirect

@@ -19,7 +19,7 @@ require (
 	github.com/git-pkgs/manifests v0.16.0
 	github.com/git-pkgs/outline v0.2.5
 	github.com/git-pkgs/purl v0.3.0
-	github.com/git-pkgs/registries v0.15.0
+	github.com/git-pkgs/registries v0.16.0
 	github.com/git-pkgs/roles v0.1.4
 	github.com/klauspost/compress v1.20.5
 	github.com/spf13/cobra v1.10.2
@@ -50,6 +50,8 @@ require (
 	github.com/package-url/packageurl-go v0.1.7 // indirect
 	github.com/pandatix/go-cvss v0.6.4 // indirect
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

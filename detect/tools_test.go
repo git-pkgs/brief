@@ -271,3 +271,38 @@ func scanCheckedTool(scan *ToolScan, category, name string) bool {
 	}
 	return false
 }
+
+func TestRunToolsPipFallback(t *testing.T) {
+	knowledge := loadKB(t)
+	project := fstest.MapFS{
+		"main.py":        {},
+		"pyproject.toml": {Data: []byte("[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n")},
+	}
+	for name, options := range map[string]ToolScanOptions{
+		"full":             {Full: true, Languages: []string{"python"}},
+		"manifest":         {ChangedFiles: []string{"pyproject.toml"}, Languages: []string{"python"}},
+		"other text file":  {ChangedFiles: []string{"notes.txt"}, Languages: []string{"python"}},
+		"removed lockfile": {ChangedFiles: []string{"uv.lock"}, Languages: []string{"python"}},
+		"languages":        {ChangedFiles: []string{"main.py"}, Languages: []string{"python"}, LanguagesChanged: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			scan, err := NewFS(knowledge, project).RunTools(options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			managers := scan.Tools["package_manager"]
+			if len(managers) != 1 || managers[0].Name != "pip" {
+				t.Errorf("package managers = %v, want pip", managers)
+			}
+		})
+	}
+
+	project["uv.lock"] = &fstest.MapFile{}
+	scan, err := NewFS(knowledge, project).RunTools(ToolScanOptions{ChangedFiles: []string{"uv.lock"}, Languages: []string{"python"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if managers := scan.Tools["package_manager"]; len(managers) != 1 || managers[0].Name != "uv" {
+		t.Errorf("package managers after adding uv.lock = %v, want uv", managers)
+	}
+}

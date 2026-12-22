@@ -378,7 +378,7 @@ func (e *Engine) Run() (*brief.Report, error) {
 	e.sortLanguagesByFileCount(report)
 	e.buildEcosystemSet(report)
 
-	report.PackageManagers = e.detectCategory("package_manager")
+	report.PackageManagers = e.detectPackageManagers(e.KB.ToolsForCategory(categoryPackageManager))
 	report.Scripts = e.detectScripts()
 	e.detectTools(report)
 	e.detectSelf(report)

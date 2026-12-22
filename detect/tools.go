@@ -76,7 +76,11 @@ func (e *Engine) RunTools(options ToolScanOptions) (*ToolScan, error) {
 		for _, tool := range definitions {
 			result.Checked = append(result.Checked, ToolRef{Name: tool.Tool.Name, Category: category})
 		}
-		if detections := e.detectDefinitions(definitions); len(detections) > 0 {
+		detect := e.detectDefinitions
+		if category == categoryPackageManager {
+			detect = e.detectPackageManagers
+		}
+		if detections := detect(definitions); len(detections) > 0 {
 			scriptsByName = e.linkToolScanScripts(detections, category, scriptsByName)
 			result.Tools[category] = detections
 		}
@@ -112,7 +116,8 @@ func (e *Engine) toolScanDefinitions(category string, full bool, changes *filter
 		}
 	}
 	if len(affected) > 0 {
-		if _, ok := categoryScriptNames[category]; ok {
+		// Whether pip matches depends on the other package managers.
+		if _, ok := categoryScriptNames[category]; ok || category == categoryPackageManager {
 			return definitions
 		}
 	}

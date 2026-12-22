@@ -2150,6 +2150,8 @@ func TestPythonPackageManagerManifests(t *testing.T) {
 		{"pyproject flit", "pyproject.toml", "[build-system]\nrequires = [\"flit_core\"]\n", "Flit"},
 		{"Pipfile", "Pipfile", "[packages]\n", "Pipenv"},
 		{"requirements.txt", "requirements.txt", "requests\n", "pip"},
+		{"requirements-dev.txt", "requirements-dev.txt", "pytest\n", "pip"},
+		{"pyproject PEP 621", "pyproject.toml", "[project]\nname = \"x\"\ndependencies = [\"requests\"]\n", "pip"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2168,6 +2170,68 @@ func TestPythonPackageManagerManifests(t *testing.T) {
 				t.Errorf("manifest %s: want %q in package managers, got %v", tc.file, tc.want, got)
 			}
 		})
+	}
+}
+
+func TestPipFallback(t *testing.T) {
+	const project = "[project]\nname = \"demo\"\nversion = \"0.1.0\"\ndependencies = [\"fastapi\"]\n"
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  []string
+	}{
+		{"nested Cargo crate", map[string]string{
+			"pyproject.toml":       project,
+			"src-tauri/Cargo.toml": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+			"src-tauri/src/lib.rs": "",
+		}, []string{"Cargo", "pip"}},
+		{"unknown build backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"sipbuild\"]\n",
+		}, []string{"pip"}},
+		{"uv lockfile", map[string]string{"pyproject.toml": project, "uv.lock": ""}, []string{"uv"}},
+		{"PDM table", map[string]string{"pyproject.toml": project + "[tool.pdm]\n"}, []string{"PDM"}},
+		{"Hatch backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"hatchling\"]\n",
+		}, []string{"Hatch"}},
+		{"Poetry backend", map[string]string{
+			"pyproject.toml": project + "[tool.poetry.group.dev.dependencies]\npytest = \"*\"\n[build-system]\nrequires = [\"poetry-core\"]\n",
+		}, []string{"Poetry"}},
+		{"uv backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"uv_build\"]\n",
+		}, []string{"uv"}},
+		{"PDM backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"pdm-backend\"]\n",
+		}, []string{"PDM"}},
+		{"no dependencies", map[string]string{"pyproject.toml": "[project]\nname = \"demo\"\n"}, nil},
+		{"tool settings only", map[string]string{"pyproject.toml": "[tool.ruff]\n"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeProjectFile(t, dir, "main.py", "")
+			for file, content := range tc.files {
+				writeProjectFile(t, dir, file, content)
+			}
+			got := packageManagerNames(runOn(t, dir))
+			slices.Sort(got)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("package managers = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPipFallbackCommand(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "main.py", "")
+	writeProjectFile(t, dir, "pyproject.toml", "[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n")
+	writeProjectFile(t, dir, "requirements-dev.txt", "pytest\n")
+	for _, want := range []string{"pip install -e .", "pip install -r requirements.txt"} {
+		managers := runOn(t, dir).PackageManagers
+		if len(managers) != 1 || managers[0].Name != "pip" || managers[0].Command.Run != want {
+			t.Errorf("package managers = %+v, want only pip with %q", managers, want)
+		}
+		writeProjectFile(t, dir, "requirements.txt", "fastapi\n")
 	}
 }
 

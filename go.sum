@@ -21,8 +21,8 @@ github.com/ecosyste-ms/ecosystems-go v0.5.1 h1:9XcdEWIE8FHz01GEoM0McMvKEcR/D9yA/
 github.com/ecosyste-ms/ecosystems-go v0.5.1/go.mod h1:IhsYBZfxkofxya0O1O2DlhDt281utWJ6VQO0mPVb99I=
 github.com/git-pkgs/archives v0.14.0 h1:fc6NsEwcK9yPeeKlG601qQfa25r1U7nnEMAjQXI4ucM=
 github.com/git-pkgs/archives v0.14.0/go.mod h1:FD9L8/h9Oo2uPUIZrtU+IPfK6e89EfoRW28eIDJ3v5g=
-github.com/git-pkgs/bibtex v0.1.0 h1:G855pDj1/+6Vwzq0UufQyRscY1DTgL9P0DfrozkubHU=
-github.com/git-pkgs/bibtex v0.1.0/go.mod h1:6y8kbaIpeP/Ori1v8qy7eEebB+GOCDZYeiG0ylbCpGA=
+github.com/git-pkgs/bibtex v0.1.1 h1:qFEb46WtWkP3nxzeuJEgauBsPj32l/n5jYdDbsq9tMc=
+github.com/git-pkgs/bibtex v0.1.1/go.mod h1:6y8kbaIpeP/Ori1v8qy7eEebB+GOCDZYeiG0ylbCpGA=
 github.com/git-pkgs/citation v0.1.1 h1:B6tx49NRkE4zTIXqu/8tt3wg45Mns+rqhAXawac6zHw=
 github.com/git-pkgs/citation v0.1.1/go.mod h1:4vrS78/jjHeusS+eozjP/d3pX2NogEi1R/7gLVqkgqs=
 github.com/git-pkgs/clone v0.8.0 h1:jOez9TOQZuVhPyWlkXXapqs/Pwt4/K5cFzmS+9fiOnw=

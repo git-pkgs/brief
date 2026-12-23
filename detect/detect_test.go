@@ -2221,6 +2221,14 @@ func TestPipFallback(t *testing.T) {
 	}
 }
 
+func TestPythonFromDevRequirementsOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "requirements-dev.txt", "pytest\n")
+	if got := packageManagerNames(runOn(t, dir)); !slices.Equal(got, []string{"pip"}) {
+		t.Errorf("package managers = %v, want pip", got)
+	}
+}
+
 func TestPipFallbackCommand(t *testing.T) {
 	dir := t.TempDir()
 	writeProjectFile(t, dir, "main.py", "")

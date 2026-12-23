@@ -1,0 +1,25 @@
+[tool]
+name = "elixir_make"
+category = "native_extension"
+homepage = "https://github.com/elixir-lang/elixir_make"
+docs = "https://hexdocs.pm/elixir_make/"
+repo = "https://github.com/elixir-lang/elixir_make"
+description = "Compiles C and C++ NIFs through a Makefile as a Mix compiler"
+
+# Match the Mix package and the compiler entry in mix.exs rather than relying on
+# the global dependency cache shared by all manifest ecosystems.
+[detect]
+ecosystems = ["elixir"]
+
+[detect.file_contains]
+"mix.exs" = ["{:elixir_make,", ":elixir_make]", ":elixir_make,"]
+
+[commands]
+run = "mix compile"
+alternatives = ["mix compile --force"]
+
+[config]
+files = ["mix.exs", "Makefile"]
+
+[taxonomy]
+role = ["native-extension"]

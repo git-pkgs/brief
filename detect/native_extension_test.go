@@ -14,12 +14,14 @@ func TestNativeBridgeFixtures(t *testing.T) {
 }
 
 func TestNativeBridgeSignals(t *testing.T) {
-	for _, tt := range []struct{ tool, marker, file, content string }{
-		{"elixir_make", "mix.exs", "mix.exs", "defmodule M do\n  def project, do: [compilers: [:elixir_make]]\nend\n"},
-		{"elixir_make", "mix.exs", "mix.exs", "defmodule M do\n  def deps, do: [{:elixir_make, \"~> 0.8\"}]\nend\n"},
-		{"elixir_make", "mix.exs", "mix.exs", "defmodule M do\n  def project, do: [compilers: [:elixir_make, :yecc] ++ Mix.compilers()]\nend\n"},
-		{"cc", "Cargo.toml", "Cargo.toml", "[package]\nname = \"a\"\n\n[build-dependencies]\ncc.workspace = true\n"},
-		{"cc", "Cargo.toml", "Cargo.toml", "[package]\nname = \"a\"\n\n[dependencies.cc]\nversion = \"1\"\n"},
+	for _, tt := range []struct{ tool, file, content string }{
+		{"elixir_make", "mix.exs", "defmodule M do\n  def project, do: [compilers: [:elixir_make]]\nend\n"},
+		{"elixir_make", "mix.exs", "defmodule M do\n  def deps, do: [{:elixir_make, \"~> 0.8\"}]\nend\n"},
+		{"elixir_make", "mix.exs", "defmodule M do\n  def project, do: [compilers: [:elixir_make, :yecc] ++ Mix.compilers()]\nend\n"},
+		{"cc", "Cargo.toml", "[package]\nname = \"a\"\n\n[build-dependencies]\ncc.workspace = true\n"},
+		{"cc", "Cargo.toml", "[package]\nname = \"a\"\n\n[build-dependencies]\ncc=\"1\"\n"},
+		{"cc", "Cargo.toml", "[package]\nname = \"a\"\n\n[build-dependencies.cc]\nversion = \"1\"\n"},
+		{"cc", "Cargo.toml", "[package]\nname = \"a\"\n\n[dependencies.cc]\nversion = \"1\"\n"},
 	} {
 		t.Run(tt.tool+"/"+tt.content, func(t *testing.T) {
 			dir := t.TempDir()

@@ -1,0 +1,24 @@
+[tool]
+name = "cc"
+category = "native_extension"
+homepage = "https://docs.rs/cc"
+docs = "https://docs.rs/cc"
+repo = "https://github.com/rust-lang/cc-rs"
+description = "Compiles C and C++ sources from a Cargo build script"
+
+# Match the crate in Cargo.toml rather than relying on the global dependency
+# cache shared by all manifest ecosystems.
+[detect]
+ecosystems = ["rust"]
+
+[detect.file_contains]
+"Cargo.toml" = ["\ncc =", "\ncc=", "\ncc.workspace", "[dependencies.cc]", "[build-dependencies.cc]"]
+
+[commands]
+run = "cargo build"
+
+[config]
+files = ["Cargo.toml", "build.rs"]
+
+[taxonomy]
+role = ["native-extension"]

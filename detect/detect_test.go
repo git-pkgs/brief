@@ -2243,6 +2243,87 @@ func TestPipFallbackCommand(t *testing.T) {
 	}
 }
 
+func TestPipCommandWithoutRequirementsTxt(t *testing.T) {
+	const setuptools = "[build-system]\nrequires = [\"setuptools\"]\n"
+	cases := []struct {
+		name     string
+		files    []string
+		wantRun  string
+		wantFile string
+	}{
+		{"dev requirements", []string{"requirements-dev.txt"}, "pip install -r requirements-dev.txt", "requirements-dev.txt"},
+		{"first of several", []string{"requirements/test.txt", "requirements/base.txt"}, "pip install -r requirements/base.txt", "requirements/base.txt"},
+		{"requirements.txt", []string{"requirements-dev.txt", "requirements.txt"}, "pip install -r requirements.txt", "requirements.txt"},
+		{"quoted name", []string{"requirements-a b.txt"}, "pip install -r 'requirements-a b.txt'", "requirements-a b.txt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeProjectFile(t, dir, "pyproject.toml", setuptools)
+			for _, file := range tc.files {
+				writeProjectFile(t, dir, file, "pytest\n")
+			}
+			managers := runOn(t, dir).PackageManagers
+			i := slices.IndexFunc(managers, func(d brief.Detection) bool { return d.Name == "pip" })
+			if len(managers) != 2 || i < 0 {
+				t.Fatalf("package managers = %+v, want setuptools and pip", managers)
+			}
+			if got := managers[i].Command.Run; got != tc.wantRun {
+				t.Errorf("command = %q, want %q", got, tc.wantRun)
+			}
+			if got := managers[i].ConfigFiles; !slices.Equal(got, []string{tc.wantFile}) {
+				t.Errorf("config files = %v, want [%s]", got, tc.wantFile)
+			}
+		})
+	}
+}
+
+func TestPipFallbackStats(t *testing.T) {
+	stats := func(files map[string]string) brief.Stats {
+		dir := t.TempDir()
+		writeProjectFile(t, dir, "main.py", "")
+		for file, content := range files {
+			writeProjectFile(t, dir, file, content)
+		}
+		return runOn(t, dir).Stats
+	}
+	const project = "[project]\nname = \"demo\"\ndependencies = [\"demo-lib\"]\n"
+	none := stats(map[string]string{"pyproject.toml": "[project]\nname = \"demo\"\n"})
+	fallback := stats(map[string]string{"pyproject.toml": project})
+	both := stats(map[string]string{"pyproject.toml": project, "requirements-dev.txt": "pytest\n"})
+	requirements := stats(map[string]string{"requirements.txt": "demo-lib\n"})
+	for name, got := range map[string]brief.Stats{"none": none, "fallback": fallback, "both": both} {
+		if got.ToolsChecked != requirements.ToolsChecked {
+			t.Errorf("%s: tools checked = %d, want %d", name, got.ToolsChecked, requirements.ToolsChecked)
+		}
+	}
+	if fallback.ToolsMatched != none.ToolsMatched+1 || both.ToolsMatched != fallback.ToolsMatched {
+		t.Errorf("tools matched = %d, %d with the fallback and %d with requirements-dev.txt too, want pip counted once",
+			none.ToolsMatched, fallback.ToolsMatched, both.ToolsMatched)
+	}
+}
+
+func TestTrackedOnlyIgnoresUntrackedPyproject(t *testing.T) {
+	dir := initGitProject(t, map[string]string{"main.py": ""})
+	writeProjectFile(t, dir, "pyproject.toml", "[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n[tool.uv]\n")
+	managers := func() []string {
+		engine := New(loadKB(t), dir)
+		engine.TrackedOnly = true
+		r, err := engine.Run()
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		return packageManagerNames(r)
+	}
+	if got := managers(); len(got) != 0 {
+		t.Errorf("package managers = %v with an untracked pyproject.toml, want none", got)
+	}
+	gitFixtureCommand(t, dir, "add", "pyproject.toml")
+	if got := managers(); !slices.Equal(got, []string{"uv"}) {
+		t.Errorf("package managers = %v with a tracked pyproject.toml, want uv", got)
+	}
+}
+
 func TestPythonFlatLayout(t *testing.T) {
 	dir := t.TempDir()
 	writeProjectFile(t, dir, "setup.py", "")

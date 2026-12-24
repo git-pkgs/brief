@@ -1,7 +1,10 @@
 package detect
 
 import (
+	"path/filepath"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/git-pkgs/brief"
 	"github.com/git-pkgs/brief/kb"
@@ -26,11 +29,32 @@ func (e *Engine) detectPackageManagers(definitions []*kb.ToolDef) []brief.Detect
 	}
 	pip := definitions[i]
 
+	found := slices.IndexFunc(managers, func(d brief.Detection) bool { return d.Name == pip.Tool.Name })
+	if fallback, ok := e.detectPipFallback(pip, managers); ok {
+		if found >= 0 {
+			managers[found] = fallback
+			return managers
+		}
+		e.toolsMatched++
+		return append(managers, fallback)
+	}
+	if found >= 0 {
+		if file := e.firstMatch(pip.Detect.Files); file != "" {
+			managers[found].Command.Run = "pip install -r " + shellQuote(file)
+			managers[found].ConfigFiles = []string{file}
+		}
+	}
+	return managers
+}
+
+// detectPipFallback reports pip for a pyproject.toml with [project]
+// dependencies, unless another Python package manager matched.
+func (e *Engine) detectPipFallback(pip *kb.ToolDef, managers []brief.Detection) (brief.Detection, bool) {
 	python := e.KB.ToolsForEcosystem("python")
 	if slices.ContainsFunc(managers, func(d brief.Detection) bool {
 		return d.Name != pip.Tool.Name && slices.Contains(python, e.KB.ByName[d.Name])
 	}) {
-		return managers
+		return brief.Detection{}, false
 	}
 
 	fallback := *pip
@@ -40,10 +64,32 @@ func (e *Engine) detectPackageManagers(definitions []*kb.ToolDef) []brief.Detect
 	}
 	fallback.Commands = kb.CommandInfo{Run: "pip install -e ."}
 	fallback.Config = kb.ConfigInfo{Files: []string{pyprojectFile}}
-	found := e.detectDefinitions([]*kb.ToolDef{&fallback})
-	if len(found) == 0 {
-		return managers
+	return e.detectDefinition(&fallback)
+}
+
+// firstMatch returns the first project file, in sorted order, that matches one
+// of the patterns.
+func (e *Engine) firstMatch(patterns []string) string {
+	e.loadProjectFiles()
+	first := ""
+	for _, rel := range e.projectFiles {
+		file := filepath.ToSlash(rel)
+		if (first == "" || file < first) && slices.ContainsFunc(patterns, func(pattern string) bool {
+			return e.matchesProjectPattern(pattern, rel)
+		}) {
+			first = file
+		}
 	}
-	managers = slices.DeleteFunc(managers, func(d brief.Detection) bool { return d.Name == pip.Tool.Name })
-	return append(managers, found...)
+	return first
+}
+
+// shellQuote quotes a file name from the project for a suggested command, unless
+// it has only characters that are plain in a shell.
+func shellQuote(file string) string {
+	if !strings.ContainsFunc(file, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_./", r)
+	}) {
+		return file
+	}
+	return "'" + strings.ReplaceAll(file, "'", `'\''`) + "'"
 }

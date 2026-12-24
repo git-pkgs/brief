@@ -551,71 +551,78 @@ func (e *Engine) detectDefinitions(tools []*kb.ToolDef) []brief.Detection {
 
 	for _, tool := range tools {
 		e.toolsChecked++
-
-		// Skip ecosystem-specific tools when their language wasn't detected.
-		// Tools without ecosystems (shared tools like Docker, CI) always run.
-		if len(tool.Detect.Ecosystems) > 0 && e.detectedEcosystems != nil {
-			relevant := false
-			for _, eco := range tool.Detect.Ecosystems {
-				if e.detectedEcosystems[eco] {
-					relevant = true
-					break
-				}
-			}
-			if !relevant {
-				continue
-			}
+		if d, ok := e.detectDefinition(tool); ok {
+			e.toolsMatched++
+			detections = append(detections, d)
 		}
-
-		confidence := e.matchTool(tool)
-		if confidence == "" {
-			continue
-		}
-		e.toolsMatched++
-
-		d := brief.Detection{
-			Name:        tool.Tool.Name,
-			Category:    tool.Tool.Category,
-			Confidence:  confidence,
-			Homepage:    tool.Tool.Homepage,
-			Docs:        tool.Tool.Docs,
-			Repo:        tool.Tool.Repo,
-			Description: tool.Tool.Description,
-		}
-
-		if !tool.Taxonomy.Empty() {
-			d.Taxonomy = &brief.Taxonomy{
-				Role:       tool.Taxonomy.Role,
-				Function:   tool.Taxonomy.Function,
-				Layer:      tool.Taxonomy.Layer,
-				Domain:     tool.Taxonomy.Domain,
-				Audience:   tool.Taxonomy.Audience,
-				Technology: tool.Taxonomy.Technology,
-			}
-		}
-
-		if tool.Commands.Run != "" {
-			d.Command = &brief.Command{
-				Run:          tool.Commands.Run,
-				Alternatives: tool.Commands.Alternatives,
-				Source:       brief.SourceKnowledgeBase,
-			}
-		}
-
-		d.ConfigFiles = e.findExisting(tool.Config.Files)
-		if tool.Tool.Category == categoryLanguage {
-			d.ConfigFiles = append(d.ConfigFiles, e.notebookLanguagePaths(tool.Tool.Name)...)
-			if d.Name == "TypeScript" {
-				d.DeclarationsOnly = e.typeScriptDeclarationsOnly(tool)
-			}
-		}
-
-		d.Lockfile = e.detectLockfile(tool)
-
-		detections = append(detections, d)
 	}
 
 	return detections
+}
+
+// detectDefinition returns the detection of one tool, without counting it in
+// the tool stats.
+func (e *Engine) detectDefinition(tool *kb.ToolDef) (brief.Detection, bool) {
+	// Skip ecosystem-specific tools when their language wasn't detected.
+	// Tools without ecosystems (shared tools like Docker, CI) always run.
+	if len(tool.Detect.Ecosystems) > 0 && e.detectedEcosystems != nil {
+		relevant := false
+		for _, eco := range tool.Detect.Ecosystems {
+			if e.detectedEcosystems[eco] {
+				relevant = true
+				break
+			}
+		}
+		if !relevant {
+			return brief.Detection{}, false
+		}
+	}
+
+	confidence := e.matchTool(tool)
+	if confidence == "" {
+		return brief.Detection{}, false
+	}
+
+	d := brief.Detection{
+		Name:        tool.Tool.Name,
+		Category:    tool.Tool.Category,
+		Confidence:  confidence,
+		Homepage:    tool.Tool.Homepage,
+		Docs:        tool.Tool.Docs,
+		Repo:        tool.Tool.Repo,
+		Description: tool.Tool.Description,
+	}
+
+	if !tool.Taxonomy.Empty() {
+		d.Taxonomy = &brief.Taxonomy{
+			Role:       tool.Taxonomy.Role,
+			Function:   tool.Taxonomy.Function,
+			Layer:      tool.Taxonomy.Layer,
+			Domain:     tool.Taxonomy.Domain,
+			Audience:   tool.Taxonomy.Audience,
+			Technology: tool.Taxonomy.Technology,
+		}
+	}
+
+	if tool.Commands.Run != "" {
+		d.Command = &brief.Command{
+			Run:          tool.Commands.Run,
+			Alternatives: tool.Commands.Alternatives,
+			Source:       brief.SourceKnowledgeBase,
+		}
+	}
+
+	d.ConfigFiles = e.findExisting(tool.Config.Files)
+	if tool.Tool.Category == categoryLanguage {
+		d.ConfigFiles = append(d.ConfigFiles, e.notebookLanguagePaths(tool.Tool.Name)...)
+		if d.Name == "TypeScript" {
+			d.DeclarationsOnly = e.typeScriptDeclarationsOnly(tool)
+		}
+	}
+
+	d.Lockfile = e.detectLockfile(tool)
+
+	return d, true
 }
 
 // matchTool checks if a tool definition matches the project.

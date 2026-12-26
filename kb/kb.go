@@ -232,7 +232,8 @@ type ManifestFileDef struct {
 	Manifests ManifestInfo `toml:"manifests"`
 }
 
-// ManifestInfo lists manifest files for dependency detection.
+// ManifestInfo lists manifest files for dependency detection. Exact names are
+// looked up in each analysis root, globs are matched against the project's files.
 type ManifestInfo struct {
 	Files []string `toml:"files"`
 }

@@ -1156,7 +1156,7 @@ func (e *Engine) manifestPaths() []string {
 	roots := e.analysisRoots()
 	for _, root := range roots {
 		for _, mf := range e.KB.ManifestFiles {
-			if !e.activeBundlerFile(root, mf) {
+			if kb.HasGlobPattern(mf) || !e.activeBundlerFile(root, mf) {
 				continue
 			}
 			add(path.Join(filepath.ToSlash(root), mf))
@@ -1169,6 +1169,12 @@ func (e *Engine) manifestPaths() []string {
 		if e.matchesProjectPattern(".github/workflows/*.yml", rel) ||
 			e.matchesProjectPattern(".github/workflows/*.yaml", rel) {
 			add(slashRel)
+		}
+	}
+
+	for _, rel := range e.projectFiles {
+		if matchesManifestPattern(e.KB.ManifestFiles, rel) {
+			add(rel)
 		}
 	}
 
@@ -1198,6 +1204,19 @@ func (e *Engine) manifestPaths() []string {
 
 	e.manifestPathsCache = paths
 	return paths
+}
+
+// matchesManifestPattern reports whether a glob in _manifests.toml, such as
+// **/*.csproj, matches rel. A file whose exact name is listed too is left to the
+// root, workspace and Bundler rules.
+func matchesManifestPattern(manifestFiles []string, rel string) bool {
+	rel = filepath.ToSlash(rel)
+	if slices.Contains(manifestFiles, path.Base(rel)) {
+		return false
+	}
+	return slices.ContainsFunc(manifestFiles, func(pattern string) bool {
+		return kb.HasGlobPattern(pattern) && kb.MatchPathPattern(pattern, rel)
+	})
 }
 
 func (e *Engine) addCargoWorkspaceManifestsFrom(cargoRoot string, add func(string)) {

@@ -344,7 +344,7 @@ Language ecosystems and development tools across multiple categories.
 
 **Security:** Bandit, Brakeman, Checkov, CodeQL, Dependency Review Action, Gitleaks, Grype, Harden-Runner, OWASP Dependency-Check, OpenSSF Scorecard, Qodana, SOPS, Secretlint, Semgrep, Snyk, SonarQube, Syft, Trivy, TruffleHog, bundler-audit, cargo-audit, cargo-deny, detect-secrets, ggshield, govulncheck, npm audit, osv-scanner, pip-audit, zizmor.
 
-**CI:** Azure Pipelines, Buildkite, CircleCI, Cloudflare Workers, Dagger, Drone, Earthly, Fly.io, GitHub Actions, GitLab CI, Jenkins, Netlify, Render, Travis CI, Vercel.
+**CI:** Azure Pipelines, Buildkite, CircleCI, Cloudflare Workers, Dagger, Depot, Drone, Earthly, Fly.io, GitHub Actions, GitLab CI, Jenkins, Netlify, Render, Travis CI, Vercel.
 
 **Container:** Cloud Native Buildpacks, Dev Container, Docker, Docker Compose, Podman.
 

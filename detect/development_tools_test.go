@@ -240,6 +240,7 @@ func TestMissingDevelopmentToolFixtures(t *testing.T) {
 		{fixture: "helmfile-project", category: "infrastructure", tool: "Helmfile"},
 		{fixture: "argocd-project", category: "infrastructure", tool: "Argo CD"},
 		{fixture: "flux-project", category: "infrastructure", tool: "Flux"},
+		{fixture: "depot-project", category: "ci", tool: "Depot"},
 	}
 
 	for _, test := range tests {

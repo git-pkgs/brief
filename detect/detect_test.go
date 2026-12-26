@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -2150,6 +2151,8 @@ func TestPythonPackageManagerManifests(t *testing.T) {
 		{"pyproject flit", "pyproject.toml", "[build-system]\nrequires = [\"flit_core\"]\n", "Flit"},
 		{"Pipfile", "Pipfile", "[packages]\n", "Pipenv"},
 		{"requirements.txt", "requirements.txt", "requests\n", "pip"},
+		{"requirements-dev.txt", "requirements-dev.txt", "pytest\n", "pip"},
+		{"pyproject PEP 621", "pyproject.toml", "[project]\nname = \"x\"\ndependencies = [\"requests\"]\n", "pip"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2168,6 +2171,172 @@ func TestPythonPackageManagerManifests(t *testing.T) {
 				t.Errorf("manifest %s: want %q in package managers, got %v", tc.file, tc.want, got)
 			}
 		})
+	}
+}
+
+func TestPipFallback(t *testing.T) {
+	const project = "[project]\nname = \"demo\"\nversion = \"0.1.0\"\ndependencies = [\"fastapi\"]\n"
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  []string
+	}{
+		{"nested Cargo crate", map[string]string{
+			"pyproject.toml":       project,
+			"src-tauri/Cargo.toml": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+			"src-tauri/src/lib.rs": "",
+		}, []string{"Cargo", "pip"}},
+		{"unknown build backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"sipbuild\"]\n",
+		}, []string{"pip"}},
+		{"uv lockfile", map[string]string{"pyproject.toml": project, "uv.lock": ""}, []string{"uv"}},
+		{"PDM table", map[string]string{"pyproject.toml": project + "[tool.pdm]\n"}, []string{"PDM"}},
+		{"Hatch backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"hatchling\"]\n",
+		}, []string{"Hatch"}},
+		{"Poetry backend", map[string]string{
+			"pyproject.toml": project + "[tool.poetry.group.dev.dependencies]\npytest = \"*\"\n[build-system]\nrequires = [\"poetry-core\"]\n",
+		}, []string{"Poetry"}},
+		{"uv backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"uv_build\"]\n",
+		}, []string{"uv"}},
+		{"PDM backend", map[string]string{
+			"pyproject.toml": project + "[build-system]\nrequires = [\"pdm-backend\"]\n",
+		}, []string{"PDM"}},
+		{"no dependencies", map[string]string{"pyproject.toml": "[project]\nname = \"demo\"\n"}, nil},
+		{"tool settings only", map[string]string{"pyproject.toml": "[tool.ruff]\n"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeProjectFile(t, dir, "main.py", "")
+			for file, content := range tc.files {
+				writeProjectFile(t, dir, file, content)
+			}
+			got := packageManagerNames(runOn(t, dir))
+			slices.Sort(got)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("package managers = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPythonFromDevRequirementsOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "requirements-dev.txt", "pytest\n")
+	if got := packageManagerNames(runOn(t, dir)); !slices.Equal(got, []string{"pip"}) {
+		t.Errorf("package managers = %v, want pip", got)
+	}
+}
+
+func TestPipFallbackCommand(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "main.py", "")
+	writeProjectFile(t, dir, "pyproject.toml", "[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n")
+	writeProjectFile(t, dir, "requirements-dev.txt", "pytest\n")
+	for _, want := range []string{"pip install -e .", "pip install -r requirements.txt"} {
+		managers := runOn(t, dir).PackageManagers
+		if len(managers) != 1 || managers[0].Name != "pip" || managers[0].Command.Run != want {
+			t.Errorf("package managers = %+v, want only pip with %q", managers, want)
+		}
+		writeProjectFile(t, dir, "requirements.txt", "fastapi\n")
+	}
+}
+
+func TestPipCommandWithoutRequirementsTxt(t *testing.T) {
+	const setuptools = "[build-system]\nrequires = [\"setuptools\"]\n"
+	cases := []struct {
+		name     string
+		files    []string
+		wantRun  string
+		wantFile string
+	}{
+		{"dev requirements", []string{"requirements-dev.txt"}, "pip install -r requirements-dev.txt", "requirements-dev.txt"},
+		{"first of several", []string{"requirements/test.txt", "requirements/base.txt"}, "pip install -r requirements/base.txt", "requirements/base.txt"},
+		{"requirements.txt", []string{"requirements-dev.txt", "requirements.txt"}, "pip install -r requirements.txt", "requirements.txt"},
+		{"quoted name", []string{"requirements-a b.txt"}, "pip install -r 'requirements-a b.txt'", "requirements-a b.txt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeProjectFile(t, dir, "pyproject.toml", setuptools)
+			for _, file := range tc.files {
+				writeProjectFile(t, dir, file, "pytest\n")
+			}
+			managers := runOn(t, dir).PackageManagers
+			i := slices.IndexFunc(managers, func(d brief.Detection) bool { return d.Name == "pip" })
+			if len(managers) != 2 || i < 0 {
+				t.Fatalf("package managers = %+v, want setuptools and pip", managers)
+			}
+			if got := managers[i].Command.Run; got != tc.wantRun {
+				t.Errorf("command = %q, want %q", got, tc.wantRun)
+			}
+			if got := managers[i].ConfigFiles; !slices.Equal(got, []string{tc.wantFile}) {
+				t.Errorf("config files = %v, want [%s]", got, tc.wantFile)
+			}
+		})
+	}
+}
+
+func TestPipWithoutRunCommand(t *testing.T) {
+	knowledgeBase := loadKB(t)
+	knowledgeBase.ByName["pip"].Commands.Run = ""
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "requirements-dev.txt", "pytest\n")
+	r, err := New(knowledgeBase, dir).Run()
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := brief.Command{Run: "pip install -r requirements-dev.txt", Source: brief.SourceKnowledgeBase}
+	if len(r.PackageManagers) != 1 || r.PackageManagers[0].Command == nil || !reflect.DeepEqual(*r.PackageManagers[0].Command, want) {
+		t.Errorf("package managers = %+v, want only pip with %+v", r.PackageManagers, want)
+	}
+}
+
+func TestPipFallbackStats(t *testing.T) {
+	stats := func(files map[string]string) brief.Stats {
+		dir := t.TempDir()
+		writeProjectFile(t, dir, "main.py", "")
+		for file, content := range files {
+			writeProjectFile(t, dir, file, content)
+		}
+		return runOn(t, dir).Stats
+	}
+	const project = "[project]\nname = \"demo\"\ndependencies = [\"demo-lib\"]\n"
+	none := stats(map[string]string{"pyproject.toml": "[project]\nname = \"demo\"\n"})
+	fallback := stats(map[string]string{"pyproject.toml": project})
+	both := stats(map[string]string{"pyproject.toml": project, "requirements-dev.txt": "pytest\n"})
+	requirements := stats(map[string]string{"requirements.txt": "demo-lib\n"})
+	for name, got := range map[string]brief.Stats{"none": none, "fallback": fallback, "both": both} {
+		if got.ToolsChecked != requirements.ToolsChecked {
+			t.Errorf("%s: tools checked = %d, want %d", name, got.ToolsChecked, requirements.ToolsChecked)
+		}
+	}
+	if fallback.ToolsMatched != none.ToolsMatched+1 || both.ToolsMatched != fallback.ToolsMatched {
+		t.Errorf("tools matched = %d, %d with the fallback and %d with requirements-dev.txt too, want pip counted once",
+			none.ToolsMatched, fallback.ToolsMatched, both.ToolsMatched)
+	}
+}
+
+func TestTrackedOnlyIgnoresUntrackedPyproject(t *testing.T) {
+	dir := initGitProject(t, map[string]string{"main.py": ""})
+	writeProjectFile(t, dir, "pyproject.toml", "[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n[tool.uv]\n")
+	managers := func() []string {
+		engine := New(loadKB(t), dir)
+		engine.TrackedOnly = true
+		r, err := engine.Run()
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		return packageManagerNames(r)
+	}
+	if got := managers(); len(got) != 0 {
+		t.Errorf("package managers = %v with an untracked pyproject.toml, want none", got)
+	}
+	gitFixtureCommand(t, dir, "add", "pyproject.toml")
+	if got := managers(); !slices.Equal(got, []string{"uv"}) {
+		t.Errorf("package managers = %v with a tracked pyproject.toml, want uv", got)
 	}
 }
 

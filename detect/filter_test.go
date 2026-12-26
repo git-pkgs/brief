@@ -392,6 +392,23 @@ func TestFilterByChangedFiles_PackageManagers(t *testing.T) {
 	}
 }
 
+func TestFilterByChangedFiles_RemovedLockfile(t *testing.T) {
+	knowledgeBase := loadKB(t)
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "main.py", "")
+	writeProjectFile(t, dir, "pyproject.toml", "[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n")
+
+	r := runOn(t, dir)
+	filtered := FilterByChangedFiles(r, knowledgeBase, []string{"uv.lock"})
+	if got := packageManagerNames(filtered); !slices.Equal(got, []string{"pip"}) {
+		t.Errorf("package managers = %v after uv.lock was removed, want pip", got)
+	}
+	filtered = FilterByChangedFiles(r, knowledgeBase, []string{"main.py"})
+	if got := packageManagerNames(filtered); len(got) != 0 {
+		t.Errorf("package managers = %v after main.py changed, want none", got)
+	}
+}
+
 func TestFilterByChangedFiles_NestedManifest(t *testing.T) {
 	knowledgeBase := loadKB(t)
 	r := &brief.Report{

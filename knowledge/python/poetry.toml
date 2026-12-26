@@ -9,7 +9,7 @@ description = "Python dependency management and packaging"
 [detect]
 files = ["poetry.lock"]
 [detect.file_contains]
-"pyproject.toml" = ["[tool.poetry]"]
+"pyproject.toml" = ["[tool.poetry]", "[tool.poetry.", "poetry-core"]
 
 ecosystems = ["python"]
 

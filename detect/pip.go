@@ -15,11 +15,8 @@ const (
 	pyprojectFile          = "pyproject.toml"
 )
 
-// detectPackageManagers finds the package managers that match the project. For a
-// pyproject.toml with a [project] dependencies key, it also reports pip when no
-// other Python package manager matched and there is no requirements.txt. uv,
-// Hatch and PDM projects have that key too, so it can't be a detection rule of
-// pip itself.
+// uv, Hatch and PDM projects have the [project] dependencies key too, so it can't
+// be a detection rule of pip itself.
 func (e *Engine) detectPackageManagers(definitions []*kb.ToolDef) []brief.Detection {
 	managers := e.detectDefinitions(definitions)
 
@@ -40,6 +37,9 @@ func (e *Engine) detectPackageManagers(definitions []*kb.ToolDef) []brief.Detect
 	}
 	if found >= 0 {
 		if file := e.firstMatch(pip.Detect.Files); file != "" {
+			if managers[found].Command == nil {
+				managers[found].Command = &brief.Command{Source: brief.SourceKnowledgeBase}
+			}
 			managers[found].Command.Run = "pip install -r " + shellQuote(file)
 			managers[found].ConfigFiles = []string{file}
 		}
@@ -67,8 +67,6 @@ func (e *Engine) detectPipFallback(pip *kb.ToolDef, managers []brief.Detection) 
 	return e.detectDefinition(&fallback)
 }
 
-// firstMatch returns the first project file, in sorted order, that matches one
-// of the patterns.
 func (e *Engine) firstMatch(patterns []string) string {
 	e.loadProjectFiles()
 	first := ""
@@ -83,8 +81,6 @@ func (e *Engine) firstMatch(patterns []string) string {
 	return first
 }
 
-// shellQuote quotes a file name from the project for a suggested command, unless
-// it has only characters that are plain in a shell.
 func shellQuote(file string) string {
 	if !strings.ContainsFunc(file, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_./", r)

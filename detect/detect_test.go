@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -2275,6 +2276,21 @@ func TestPipCommandWithoutRequirementsTxt(t *testing.T) {
 				t.Errorf("config files = %v, want [%s]", got, tc.wantFile)
 			}
 		})
+	}
+}
+
+func TestPipWithoutRunCommand(t *testing.T) {
+	knowledgeBase := loadKB(t)
+	knowledgeBase.ByName["pip"].Commands.Run = ""
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "requirements-dev.txt", "pytest\n")
+	r, err := New(knowledgeBase, dir).Run()
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := brief.Command{Run: "pip install -r requirements-dev.txt", Source: brief.SourceKnowledgeBase}
+	if len(r.PackageManagers) != 1 || r.PackageManagers[0].Command == nil || !reflect.DeepEqual(*r.PackageManagers[0].Command, want) {
+		t.Errorf("package managers = %+v, want only pip with %+v", r.PackageManagers, want)
 	}
 }
 

@@ -99,17 +99,14 @@ func (fc *filterContext) filterDetections(dets []brief.Detection) []brief.Detect
 }
 
 func (fc *filterContext) filterPackageManagers(managers []brief.Detection) []brief.Detection {
-	var result []brief.Detection
-	for _, pm := range managers {
-		tool := fc.kb.ByName[pm.Name]
-		if tool == nil {
-			continue
-		}
-		if toolMatchesChangedFiles(tool, fc.changed, fc.changedExts) || fc.manifestChanged {
-			result = append(result, pm)
-		}
+	definitions := fc.kb.ToolsForCategory(categoryPackageManager)
+	affected := slices.ContainsFunc(definitions, func(tool *kb.ToolDef) bool {
+		return toolMatchesChangedFiles(tool, fc.changed, fc.changedExts)
+	})
+	if affected || fc.manifestChanged {
+		return managers
 	}
-	return result
+	return nil
 }
 
 func (fc *filterContext) filterScripts(scripts []brief.Script) []brief.Script {

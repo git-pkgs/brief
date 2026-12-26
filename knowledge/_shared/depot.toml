@@ -1,0 +1,17 @@
+[tool]
+name = "Depot"
+category = "ci"
+homepage = "https://depot.dev"
+docs = "https://depot.dev/docs"
+repo = "https://github.com/depot/cli"
+description = "CI and container build platform"
+
+[detect]
+files = ["depot.json", ".depot/workflows/"]
+
+[config]
+files = ["depot.json", ".depot/workflows/"]
+
+[taxonomy]
+function = ["ci-cd"]
+layer = ["infrastructure"]

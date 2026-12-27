@@ -1890,12 +1890,9 @@ func (e *Engine) languageExtensions(name string) []string {
 	seen := make(map[string]bool)
 	var exts []string
 	for _, pattern := range tool.Detect.Files {
-		if idx := strings.LastIndex(pattern, "*."); idx >= 0 {
-			ext := pattern[idx+1:]
-			if !seen[ext] {
-				seen[ext] = true
-				exts = append(exts, ext)
-			}
+		if ext, ok := extensionPattern(pattern); ok && !seen[ext] {
+			seen[ext] = true
+			exts = append(exts, ext)
 		}
 	}
 	return exts

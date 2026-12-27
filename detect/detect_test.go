@@ -2372,6 +2372,18 @@ func TestPythonFlatLayout(t *testing.T) {
 	}
 }
 
+func TestSourceDirsIgnoreTextFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "requirements.txt", "requests\n")
+	writeProjectFile(t, dir, "mypkg/a.py", "")
+	writeProjectFile(t, dir, "notes/a.txt", "notes\n")
+
+	r := runOn(t, dir)
+	if r.Layout == nil || !slices.Equal(r.Layout.SourceDirs, []string{"mypkg"}) {
+		t.Errorf("layout = %+v, want source_dirs [mypkg]", r.Layout)
+	}
+}
+
 func TestFlatLayoutSkippedWhenSrcExists(t *testing.T) {
 	dir := t.TempDir()
 	writeProjectFile(t, dir, "src/mypkg/__init__.py", "")

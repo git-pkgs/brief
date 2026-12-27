@@ -279,11 +279,11 @@ func TestRunToolsPipFallback(t *testing.T) {
 		"pyproject.toml": {Data: []byte("[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n")},
 	}
 	for name, options := range map[string]ToolScanOptions{
-		"full":             {Full: true, Languages: []string{"python"}},
-		"manifest":         {ChangedFiles: []string{"pyproject.toml"}, Languages: []string{"python"}},
-		"other text file":  {ChangedFiles: []string{"notes.txt"}, Languages: []string{"python"}},
-		"removed lockfile": {ChangedFiles: []string{"uv.lock"}, Languages: []string{"python"}},
-		"languages":        {ChangedFiles: []string{"main.py"}, Languages: []string{"python"}, LanguagesChanged: true},
+		"full":                 {Full: true, Languages: []string{"python"}},
+		"manifest":             {ChangedFiles: []string{"pyproject.toml"}, Languages: []string{"python"}},
+		"removed requirements": {ChangedFiles: []string{"requirements-dev.txt"}, Languages: []string{"python"}},
+		"removed lockfile":     {ChangedFiles: []string{"uv.lock"}, Languages: []string{"python"}},
+		"languages":            {ChangedFiles: []string{"main.py"}, Languages: []string{"python"}, LanguagesChanged: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			scan, err := NewFS(knowledge, project).RunTools(options)

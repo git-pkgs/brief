@@ -55,6 +55,10 @@ func TestManifestPatternExclusions(t *testing.T) {
 		"fixture":            {map[string]string{"testdata/requirements/base.txt": flask}, nil},
 		"vendored":           {map[string]string{"vendor/lib/requirements-dev.txt": flask}, nil},
 		"hidden directory":   {map[string]string{".github/requirements-ci.txt": flask}, nil},
+		"example project":    {map[string]string{"examples/web/requirements-dev.txt": "django==5.0\n"}, nil},
+		"docs":               {map[string]string{"docs/requirements-docs.txt": "sphinx==8.0\n"}, []string{"docs/requirements-docs.txt"}},
+		"tests":              {map[string]string{"tests/requirements-test.txt": "pytest==8.0.0\n"}, []string{"tests/requirements-test.txt"}},
+		"benchmarks":         {map[string]string{"benchmarks/requirements-bench.txt": "pytest==8.0.0\n"}, []string{"benchmarks/requirements-bench.txt"}},
 		"nested exact name":  {map[string]string{"docs/requirements.txt": flask}, nil},
 		"inactive Bundler":   {map[string]string{"gems.rb": "gem 'rake'\n", "Gemfile": "gem 'rubocop'\n"}, []string{"gems.rb"}},
 		"reported once":      {map[string]string{"requirements.txt": flask}, []string{"requirements.txt"}},
@@ -79,6 +83,35 @@ func TestManifestPatternExclusions(t *testing.T) {
 	}
 }
 
+func TestFilterByChangedFiles_ManifestOutsideTheProject(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "main.py", "print(1)\n")
+	writeProjectFile(t, dir, "requirements.txt", "flask==3.0.0\n")
+	r := runOn(t, dir)
+	if len(r.Manifests) == 0 || len(r.Dependencies) == 0 {
+		t.Fatalf("manifests = %+v, dependencies = %+v, want both", r.Manifests, r.Dependencies)
+	}
+
+	for file, kept := range map[string]bool{
+		"vendor/lib/foo.gemspec":            false,
+		"vendor/lib/go.mod":                 false,
+		"testdata/requirements-dev.txt":     false,
+		"testdata/app/package.json":         false,
+		"examples/web/requirements-dev.txt": false,
+		"examples/web/package.json":         true,
+		"docs/requirements-docs.txt":        true,
+		"requirements.txt":                  true,
+	} {
+		filtered := FilterByChangedFiles(r, loadKB(t), []string{file})
+		if got := len(filtered.Manifests) > 0; got != kept {
+			t.Errorf("after changing %s: manifests = %+v, want them kept = %v", file, filtered.Manifests, kept)
+		}
+		if got := len(filtered.Dependencies) > 0; got != kept {
+			t.Errorf("after changing %s: dependencies = %+v, want them kept = %v", file, filtered.Dependencies, kept)
+		}
+	}
+}
+
 func TestManifestPatternsHaveParsers(t *testing.T) {
 	files := []string{
 		"dev-requirements.txt", "requirements/base.txt", "requirements-dev.in", "requirements/ci/base.in",
@@ -88,7 +121,7 @@ func TestManifestPatternsHaveParsers(t *testing.T) {
 	}
 	manifestFiles := loadKB(t).ManifestFiles
 	for _, file := range files {
-		if !matchesManifestPattern(manifestFiles, file) {
+		if !matchesManifestPattern(manifestFiles, file, 0) {
 			t.Errorf("no pattern matches %s", file)
 		}
 		if _, kind, ok := manifests.Identify(file); !ok || kind != manifests.Manifest && kind != manifests.Lockfile {
@@ -97,7 +130,7 @@ func TestManifestPatternsHaveParsers(t *testing.T) {
 	}
 	for _, pattern := range manifestFiles {
 		if kb.HasGlobPattern(pattern) && !slices.ContainsFunc(files, func(file string) bool {
-			return matchesManifestPattern([]string{pattern}, file)
+			return matchesManifestPattern([]string{pattern}, file, 0)
 		}) {
 			t.Errorf("no file in this test matches %s", pattern)
 		}

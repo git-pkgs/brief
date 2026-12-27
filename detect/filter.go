@@ -39,7 +39,11 @@ func newFilterContext(knowledgeBase *kb.KnowledgeBase, changedFiles []string) *f
 	}
 	manifestChanged := false
 	for file := range changed {
-		if manifestNames[path.Base(filepath.ToSlash(file))] || matchesManifestPattern(knowledgeBase.ManifestFiles, file) {
+		labels := matchRoles(file)
+		if !isProjectEvidence(labels) {
+			continue
+		}
+		if manifestNames[path.Base(file)] || matchesManifestPattern(knowledgeBase.ManifestFiles, file, labels) {
 			manifestChanged = true
 			break
 		}

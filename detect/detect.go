@@ -1173,7 +1173,7 @@ func (e *Engine) manifestPaths() []string {
 	}
 
 	for _, rel := range e.projectFiles {
-		if matchesManifestPattern(e.KB.ManifestFiles, rel) {
+		if matchesManifestPattern(e.KB.ManifestFiles, rel, e.pathRoles(rel)) {
 			add(rel)
 		}
 	}
@@ -1208,8 +1208,12 @@ func (e *Engine) manifestPaths() []string {
 
 // matchesManifestPattern reports whether a glob in _manifests.toml, such as
 // **/*.csproj, matches rel. A file whose exact name is listed too is left to the
-// root, workspace and Bundler rules.
-func matchesManifestPattern(manifestFiles []string, rel string) bool {
+// root, workspace and Bundler rules, and the dependencies of an example project
+// are not the project's own.
+func matchesManifestPattern(manifestFiles []string, rel string, labels roles.Set) bool {
+	if labels.Has(roles.Example) {
+		return false
+	}
 	rel = filepath.ToSlash(rel)
 	if slices.Contains(manifestFiles, path.Base(rel)) {
 		return false

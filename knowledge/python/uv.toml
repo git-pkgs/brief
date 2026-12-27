@@ -9,7 +9,7 @@ description = "Fast Python package installer and resolver"
 [detect]
 files = ["uv.lock"]
 [detect.file_contains]
-"pyproject.toml" = ["[tool.uv]"]
+"pyproject.toml" = ["[tool.uv]", "[tool.uv.", "uv_build"]
 
 ecosystems = ["python"]
 

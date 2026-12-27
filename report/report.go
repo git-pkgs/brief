@@ -168,7 +168,7 @@ func printPackageManagers(w io.Writer, managers []brief.Detection) {
 	for _, pm := range managers {
 		line := pm.Name
 		if pm.Command != nil {
-			line += " (" + pm.Command.Run + ")"
+			line += " (" + sanitizeLine(pm.Command.Run) + ")"
 		}
 		_, _ = fmt.Fprintf(w, "Package Manager: %s\n", line)
 		if pm.Lockfile != "" {

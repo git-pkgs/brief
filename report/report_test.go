@@ -317,6 +317,28 @@ func TestHumanSanitizesResources(t *testing.T) {
 	}
 }
 
+func TestPackageManagerCommandSanitized(t *testing.T) {
+	r := &brief.Report{
+		PackageManagers: []brief.Detection{{
+			Name:    "pip",
+			Command: &brief.Command{Run: "pip install -r 'requirements-\x1b[2Jx\nPackage Manager: other.txt'"},
+		}},
+	}
+	const command = "pip install -r 'requirements-[2Jx Package Manager: other.txt'"
+
+	var human, markdown bytes.Buffer
+	Human(&human, r, false)
+	Markdown(&markdown, r, false)
+	for want, out := range map[string]string{
+		"Package Manager: pip (" + command + ")\n":       human.String(),
+		"**Package Manager:** pip (`" + command + "`)\n": markdown.String(),
+	} {
+		if !strings.Contains(out, want) || strings.Contains(out, "\x1b") {
+			t.Errorf("output = %q, want the line %q and no control characters", out, want)
+		}
+	}
+}
+
 func sampleThreatReport() *brief.ThreatReport {
 	return &brief.ThreatReport{
 		Ecosystems: []string{"ruby"},

@@ -9,7 +9,7 @@ description = "Modern Python package and dependency manager"
 [detect]
 files = ["pdm.lock"]
 [detect.file_contains]
-"pyproject.toml" = ["[tool.pdm]"]
+"pyproject.toml" = ["[tool.pdm]", "[tool.pdm.", "pdm-backend"]
 
 ecosystems = ["python"]
 

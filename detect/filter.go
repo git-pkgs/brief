@@ -99,17 +99,14 @@ func (fc *filterContext) filterDetections(dets []brief.Detection) []brief.Detect
 }
 
 func (fc *filterContext) filterPackageManagers(managers []brief.Detection) []brief.Detection {
-	var result []brief.Detection
-	for _, pm := range managers {
-		tool := fc.kb.ByName[pm.Name]
-		if tool == nil {
-			continue
-		}
-		if toolMatchesChangedFiles(tool, fc.changed, fc.changedExts) || fc.manifestChanged {
-			result = append(result, pm)
-		}
+	definitions := fc.kb.ToolsForCategory(categoryPackageManager)
+	affected := slices.ContainsFunc(definitions, func(tool *kb.ToolDef) bool {
+		return toolMatchesChangedFiles(tool, fc.changed, fc.changedExts)
+	})
+	if affected || fc.manifestChanged {
+		return managers
 	}
-	return result
+	return nil
 }
 
 func (fc *filterContext) filterScripts(scripts []brief.Script) []brief.Script {
@@ -405,11 +402,8 @@ func matchesPathPatterns(patterns []string, changed map[string]bool, changedExts
 		if changed[pattern] {
 			return true
 		}
-		if idx := strings.LastIndex(pattern, "*."); idx >= 0 {
-			ext := strings.ToLower(pattern[idx+1:])
-			if changedExts[ext] {
-				return true
-			}
+		if ext, ok := extensionPattern(pattern); ok && changedExts[strings.ToLower(ext)] {
+			return true
 		}
 		if strings.HasSuffix(pattern, "/") {
 			for f := range changed {
@@ -427,6 +421,16 @@ func matchesPathPatterns(patterns []string, changed map[string]bool, changedExts
 		}
 	}
 	return false
+}
+
+// extensionPattern returns the extension of a pattern that matches
+// every file with that extension, "*.ext" or "**/*.ext".
+func extensionPattern(pattern string) (string, bool) {
+	ext, ok := strings.CutPrefix(strings.TrimPrefix(pattern, "**/"), "*.")
+	if !ok || strings.ContainsAny(ext, "*?[/") {
+		return "", false
+	}
+	return "." + ext, true
 }
 
 func matchesContentTargets(tool *kb.ToolDef, changed map[string]bool) bool {

@@ -135,7 +135,7 @@ func (e *Engine) ignoredProjectPath(rel string, isDir bool) bool {
 }
 
 func (e *Engine) readEvidenceFile(file string) ([]byte, error) {
-	if e.ignoredProjectPath(file, false) {
+	if !e.isTracked(filepath.FromSlash(file)) || e.ignoredProjectPath(file, false) {
 		return nil, fs.ErrNotExist
 	}
 	return e.safeReadFile(file)

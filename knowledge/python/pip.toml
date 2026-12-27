@@ -7,7 +7,7 @@ repo = "https://github.com/pypa/pip"
 description = "Python package installer"
 
 [detect]
-files = ["requirements.txt", "requirements/*.txt"]
+files = ["requirements.txt", "requirements-*.txt", "requirements/*.txt"]
 ecosystems = ["python"]
 
 [commands]

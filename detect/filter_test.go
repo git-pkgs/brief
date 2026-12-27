@@ -392,6 +392,43 @@ func TestFilterByChangedFiles_PackageManagers(t *testing.T) {
 	}
 }
 
+func TestFilterByChangedFiles_RemovedLockfile(t *testing.T) {
+	knowledgeBase := loadKB(t)
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "main.py", "")
+	writeProjectFile(t, dir, "pyproject.toml", "[project]\nname = \"demo\"\ndependencies = [\"fastapi\"]\n")
+
+	r := runOn(t, dir)
+	filtered := FilterByChangedFiles(r, knowledgeBase, []string{"uv.lock"})
+	if got := packageManagerNames(filtered); !slices.Equal(got, []string{"pip"}) {
+		t.Errorf("package managers = %v after uv.lock was removed, want pip", got)
+	}
+	filtered = FilterByChangedFiles(r, knowledgeBase, []string{"main.py"})
+	if got := packageManagerNames(filtered); len(got) != 0 {
+		t.Errorf("package managers = %v after main.py changed, want none", got)
+	}
+}
+
+func TestFilterByChangedFiles_UnrelatedTextFile(t *testing.T) {
+	knowledgeBase := loadKB(t)
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "package.json", "{\"name\": \"demo\"}\n")
+	writeProjectFile(t, dir, "package-lock.json", "{}\n")
+	writeProjectFile(t, dir, "docs/notes.txt", "notes\n")
+
+	r := runOn(t, dir)
+	filtered := FilterByChangedFiles(r, knowledgeBase, []string{"docs/notes.txt"})
+	if got := packageManagerNames(filtered); len(got) != 0 {
+		t.Errorf("package managers = %v after docs/notes.txt changed, want none", got)
+	}
+	for _, changed := range []string{"requirements-dev.txt", "requirements/dev.txt"} {
+		filtered = FilterByChangedFiles(r, knowledgeBase, []string{changed})
+		if got := packageManagerNames(filtered); !slices.Equal(got, []string{"npm"}) {
+			t.Errorf("package managers = %v after %s changed, want npm", got, changed)
+		}
+	}
+}
+
 func TestFilterByChangedFiles_NestedManifest(t *testing.T) {
 	knowledgeBase := loadKB(t)
 	r := &brief.Report{

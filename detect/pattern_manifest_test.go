@@ -1,6 +1,7 @@
 package detect
 
 import (
+	"os/exec"
 	"slices"
 	"testing"
 
@@ -109,6 +110,51 @@ func TestFilterByChangedFiles_ManifestOutsideTheProject(t *testing.T) {
 		if got := len(filtered.Dependencies) > 0; got != kept {
 			t.Errorf("after changing %s: dependencies = %+v, want them kept = %v", file, filtered.Dependencies, kept)
 		}
+	}
+}
+
+func TestFilterByChangedFiles_ManifestOfASubmodule(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	native := initGitProject(t, map[string]string{
+		"go.mod":                 "module example.com/native\n\ngo 1.22\n\nrequire github.com/google/uuid v1.6.0\n",
+		"native.go":              "package native\n",
+		"testdata/app/setup.cfg": "[metadata]\nname = app\n",
+	})
+	for _, dir := range []string{"deps/native", "vendor/native"} {
+		t.Run(dir, func(t *testing.T) {
+			parent := initGitProject(t, map[string]string{"main.py": "print(1)\n"})
+			addGitSubmodule(t, parent, native, dir)
+			engine := New(loadKB(t), parent)
+			engine.IncludeSubmodules = true
+			r, err := engine.Run()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			changedSubmodule := engine.ExpandSubmoduleChanges([]string{dir})
+			for name, changed := range map[string][]string{"submodule": changedSubmodule, "go.mod": {dir + "/go.mod"}} {
+				filtered := FilterByChangedFiles(r, loadKB(t), changed)
+				if !slices.ContainsFunc(filtered.Manifests, func(m brief.ManifestInfo) bool { return m.Path == dir+"/go.mod" }) {
+					t.Errorf("after changing the %s: manifests = %+v, want %s/go.mod", name, filtered.Manifests, dir)
+				}
+				if !slices.ContainsFunc(filtered.Dependencies, func(dep brief.DepInfo) bool { return dep.Name == "github.com/google/uuid" }) {
+					t.Errorf("after changing the %s: dependencies = %+v, want github.com/google/uuid", name, filtered.Dependencies)
+				}
+			}
+
+			for file, want := range map[string]bool{"go.mod": true, "removed/package.json": true, "native.go": false, "testdata/app/setup.cfg": false} {
+				scan, err := engine.RunTools(ToolScanOptions{ChangedFiles: []string{dir + "/" + file}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Only a changed manifest has a scan evaluate pip here.
+				if got := slices.Contains(scan.Checked, ToolRef{Name: "pip", Category: "package_manager"}); got != want {
+					t.Errorf("after changing %s/%s: package managers evaluated = %v, want %v", dir, file, got, want)
+				}
+			}
+		})
 	}
 }
 

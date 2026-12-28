@@ -1049,6 +1049,11 @@ func (e *Engine) hasYAMLResource(signal kb.YAMLResourceInfo) bool {
 	return false
 }
 
+// manifestByteLimit is the largest manifest or lockfile loadDeps parses; a
+// larger file is skipped. Lockfiles are the biggest files read, and a
+// package-lock.json of a large monorepo is tens of megabytes.
+var manifestByteLimit int64 = 64 << 20
+
 // loadDeps parses all manifest files in the project using the manifests library
 // and populates the dependency caches. Called lazily on first dependency check.
 func (e *Engine) loadDeps() {
@@ -1063,8 +1068,8 @@ func (e *Engine) loadDeps() {
 	manifestPaths := e.manifestPaths()
 
 	for _, mf := range manifestPaths {
-		data, err := e.readEvidenceFile(mf)
-		if err != nil {
+		data, err := e.readEvidenceFileLimit(mf, manifestByteLimit+1)
+		if err != nil || int64(len(data)) > manifestByteLimit {
 			continue
 		}
 

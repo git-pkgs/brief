@@ -2,6 +2,7 @@ package detect
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -94,5 +95,57 @@ internal = { version = "0.2", registry = "corp" }
 	}
 	if got := byName["internal"]; got == nil || got.Kind != "registry" || got.Value != "corp" {
 		t.Errorf("internal: got %+v", got)
+	}
+}
+
+func TestLoadDepsSkipsAManifestOverTheByteLimit(t *testing.T) {
+	old := manifestByteLimit
+	manifestByteLimit = 1 << 10
+	t.Cleanup(func() { manifestByteLimit = old })
+
+	for _, tc := range []struct {
+		name string
+		size int64
+		want bool
+	}{
+		{"exactly the limit", manifestByteLimit, true},
+		{"one byte over", manifestByteLimit + 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := `{"name":"app","dependencies":{"left-pad":"1.0.0"}}`
+			dir := t.TempDir()
+			writeFile(t, dir, "package.json", body+strings.Repeat(" ", int(tc.size)-len(body)))
+
+			data, err := json.Marshal(runOn(t, dir))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output struct {
+				Dependencies []struct{ Name string }
+			}
+			if err := json.Unmarshal(data, &output); err != nil {
+				t.Fatal(err)
+			}
+			got := false
+			for _, dep := range output.Dependencies {
+				got = got || dep.Name == "left-pad"
+			}
+			if got != tc.want {
+				t.Errorf("left-pad reported = %v, want %v: %s", got, tc.want, data)
+			}
+		})
+	}
+}
+
+func TestReadEvidenceFileLimitReadsNoMoreThanTheLimit(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "big.txt", strings.Repeat("x", 100))
+	e := New(loadKB(t), dir)
+	data, err := e.readEvidenceFileLimit("big.txt", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 10 {
+		t.Errorf("read %d bytes, want 10", len(data))
 	}
 }

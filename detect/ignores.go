@@ -135,8 +135,14 @@ func (e *Engine) ignoredProjectPath(rel string, isDir bool) bool {
 }
 
 func (e *Engine) readEvidenceFile(file string) ([]byte, error) {
+	return e.readEvidenceFileLimit(file, 0)
+}
+
+// readEvidenceFileLimit is readEvidenceFile reading at most limit bytes; a
+// non-positive limit reads all.
+func (e *Engine) readEvidenceFileLimit(file string, limit int64) ([]byte, error) {
 	if !e.isTracked(filepath.FromSlash(file)) || e.ignoredProjectPath(file, false) {
 		return nil, fs.ErrNotExist
 	}
-	return e.safeReadFile(file)
+	return e.safeReadFileLimit(file, limit)
 }

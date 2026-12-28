@@ -17,7 +17,11 @@ func (e *Engine) pathRoles(rel string) roles.Set {
 	if strings.HasSuffix(rel, "/") {
 		local += "/"
 	}
-	labels, err := roles.Match(local)
+	return matchRoles(local)
+}
+
+func matchRoles(rel string) roles.Set {
+	labels, err := roles.Match(rel)
 	if err != nil {
 		return 0
 	}
@@ -25,7 +29,10 @@ func (e *Engine) pathRoles(rel string) roles.Set {
 }
 
 func (e *Engine) projectEvidence(rel string) bool {
-	labels := e.pathRoles(rel)
+	return isProjectEvidence(e.pathRoles(rel))
+}
+
+func isProjectEvidence(labels roles.Set) bool {
 	return !labels.Has(roles.Vendor) && !labels.Has(roles.Fixture) &&
 		!labels.Has(roles.Cache) && !labels.Has(roles.BuildOutput)
 }

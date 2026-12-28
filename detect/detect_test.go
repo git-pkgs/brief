@@ -2306,7 +2306,7 @@ func TestPipFallbackStats(t *testing.T) {
 	const project = "[project]\nname = \"demo\"\ndependencies = [\"demo-lib\"]\n"
 	none := stats(map[string]string{"pyproject.toml": "[project]\nname = \"demo\"\n"})
 	fallback := stats(map[string]string{"pyproject.toml": project})
-	both := stats(map[string]string{"pyproject.toml": project, "requirements-dev.txt": "pytest\n"})
+	both := stats(map[string]string{"pyproject.toml": project, "requirements-dev.txt": "demo-lib\n"})
 	requirements := stats(map[string]string{"requirements.txt": "demo-lib\n"})
 	for name, got := range map[string]brief.Stats{"none": none, "fallback": fallback, "both": both} {
 		if got.ToolsChecked != requirements.ToolsChecked {

@@ -67,6 +67,10 @@ func (e *Engine) RunTools(options ToolScanOptions) (*ToolScan, error) {
 	var changes *filterContext
 	if !options.Full {
 		changes = newFilterContext(e.KB, options.ChangedFiles)
+		if e.IncludeSubmodules {
+			e.loadProjectFiles() // pathRoles needs the submodule roots
+		}
+		changes.manifestChanged = changes.changedFileNamesManifest(e.pathRoles)
 	}
 	for _, category := range e.KB.Categories() {
 		if category == categoryLanguage {

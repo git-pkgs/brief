@@ -8,6 +8,7 @@ import (
 
 	"github.com/git-pkgs/brief"
 	"github.com/git-pkgs/brief/kb"
+	"github.com/git-pkgs/roles"
 )
 
 // filterContext holds precomputed data used by filter helpers.
@@ -33,30 +34,42 @@ func newFilterContext(knowledgeBase *kb.KnowledgeBase, changedFiles []string) *f
 		}
 	}
 
-	manifestNames := make(map[string]bool, len(knowledgeBase.ManifestFiles))
-	for _, mf := range knowledgeBase.ManifestFiles {
+	return &filterContext{
+		changed:     changed,
+		changedExts: changedExts,
+		kb:          knowledgeBase,
+	}
+}
+
+// changedFileNamesManifest reports whether a changed file, which may be deleted,
+// has the name of a manifest and is evidence for the project by its roles.
+func (fc *filterContext) changedFileNamesManifest(rolesOf func(rel string) roles.Set) bool {
+	manifestNames := make(map[string]bool, len(fc.kb.ManifestFiles))
+	for _, mf := range fc.kb.ManifestFiles {
 		manifestNames[path.Base(filepath.ToSlash(mf))] = true
 	}
-	manifestChanged := false
-	for file := range changed {
-		if manifestNames[path.Base(filepath.ToSlash(file))] {
-			manifestChanged = true
-			break
+	for file := range fc.changed {
+		labels := rolesOf(file)
+		if !isProjectEvidence(labels) {
+			continue
+		}
+		if manifestNames[path.Base(file)] || matchesManifestPattern(fc.kb.ManifestFiles, file, labels) {
+			return true
 		}
 	}
-
-	return &filterContext{
-		changed:         changed,
-		changedExts:     changedExts,
-		manifestChanged: manifestChanged,
-		kb:              knowledgeBase,
-	}
+	return false
 }
 
 // FilterByChangedFiles takes a full report and returns a new report containing
 // only detections relevant to the given set of changed files.
 func FilterByChangedFiles(r *brief.Report, knowledgeBase *kb.KnowledgeBase, changedFiles []string) *brief.Report {
 	fc := newFilterContext(knowledgeBase, changedFiles)
+	// Discovery has already selected the manifests in the report. It reads the
+	// roles of a submodule's files from the submodule's root, so one of them can
+	// be a manifest although its full path is under vendor/.
+	fc.manifestChanged = slices.ContainsFunc(r.Manifests, func(manifest brief.ManifestInfo) bool {
+		return fc.changed[filepath.ToSlash(filepath.Clean(manifest.Path))]
+	}) || fc.changedFileNamesManifest(matchRoles)
 	fc.setChangedDependencies(r.Dependencies, r.Manifests)
 
 	filtered := &brief.Report{

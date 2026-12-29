@@ -1054,6 +1054,17 @@ func (e *Engine) hasYAMLResource(signal kb.YAMLResourceInfo) bool {
 // package-lock.json of a large monorepo is tens of megabytes.
 var manifestByteLimit int64 = 64 << 20
 
+// readManifestEvidence reads a manifest or workspace file for loadDeps. It
+// reports false for a file over manifestByteLimit, so a huge file is never
+// loaded whole.
+func (e *Engine) readManifestEvidence(file string) ([]byte, bool) {
+	data, err := e.readEvidenceFileLimit(file, manifestByteLimit+1)
+	if err != nil || int64(len(data)) > manifestByteLimit {
+		return nil, false
+	}
+	return data, true
+}
+
 // loadDeps parses all manifest files in the project using the manifests library
 // and populates the dependency caches. Called lazily on first dependency check.
 func (e *Engine) loadDeps() {
@@ -1068,8 +1079,8 @@ func (e *Engine) loadDeps() {
 	manifestPaths := e.manifestPaths()
 
 	for _, mf := range manifestPaths {
-		data, err := e.readEvidenceFileLimit(mf, manifestByteLimit+1)
-		if err != nil || int64(len(data)) > manifestByteLimit {
+		data, ok := e.readManifestEvidence(mf)
+		if !ok {
 			continue
 		}
 
@@ -1229,8 +1240,8 @@ func matchesManifestPattern(manifestFiles []string, rel string, labels roles.Set
 }
 
 func (e *Engine) addCargoWorkspaceManifestsFrom(cargoRoot string, add func(string)) {
-	data, err := e.readEvidenceFile(path.Join(cargoRoot, cargoManifestFile))
-	if err != nil {
+	data, ok := e.readManifestEvidence(path.Join(cargoRoot, cargoManifestFile))
+	if !ok {
 		return
 	}
 
@@ -1316,8 +1327,8 @@ func baseOrDot(base string) string {
 }
 
 func (e *Engine) addGoWorkspaceManifestsFrom(base string, add func(string)) {
-	data, err := e.readEvidenceFile(path.Join(filepath.ToSlash(base), "go.work"))
-	if err != nil {
+	data, ok := e.readManifestEvidence(path.Join(filepath.ToSlash(base), "go.work"))
+	if !ok {
 		return
 	}
 	for _, member := range parseGoWorkUsePaths(string(data)) {
@@ -1328,8 +1339,8 @@ func (e *Engine) addGoWorkspaceManifestsFrom(base string, add func(string)) {
 }
 
 func (e *Engine) addPackageWorkspaceManifestsFrom(base string, add func(string)) {
-	data, err := e.readEvidenceFile(path.Join(filepath.ToSlash(base), "package.json"))
-	if err != nil {
+	data, ok := e.readManifestEvidence(path.Join(filepath.ToSlash(base), "package.json"))
+	if !ok {
 		return
 	}
 
@@ -1347,8 +1358,8 @@ func (e *Engine) addPackageWorkspaceManifestsFrom(base string, add func(string))
 }
 
 func (e *Engine) addPnpmWorkspaceManifestsFrom(base string, add func(string)) {
-	data, err := e.readEvidenceFile(path.Join(filepath.ToSlash(base), "pnpm-workspace.yaml"))
-	if err != nil {
+	data, ok := e.readManifestEvidence(path.Join(filepath.ToSlash(base), "pnpm-workspace.yaml"))
+	if !ok {
 		return
 	}
 

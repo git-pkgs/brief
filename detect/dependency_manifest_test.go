@@ -137,6 +137,108 @@ func TestLoadDepsSkipsAManifestOverTheByteLimit(t *testing.T) {
 	}
 }
 
+// A workspace root file over the limit must not be read whole to find its
+// members: manifestPaths reads these files before loadDeps checks any length.
+// Cargo.toml is covered by TestReadManifestEvidenceStopsAtTheByteLimit instead,
+// because manifestPaths also finds every nested Cargo.toml on its own.
+func TestLoadDepsDoesNotReadAWorkspaceRootOverTheByteLimit(t *testing.T) {
+	old := manifestByteLimit
+	manifestByteLimit = 1 << 10
+	t.Cleanup(func() { manifestByteLimit = old })
+
+	for _, tc := range []struct {
+		name    string
+		root    string
+		body    string
+		members map[string]string
+		dep     string
+	}{
+		{
+			name: "package.json workspaces",
+			root: "package.json",
+			body: `{"name":"root","workspaces":["packages/*"]}`,
+			members: map[string]string{
+				"packages/a/package.json": `{"name":"a","dependencies":{"left-pad":"1.0.0"}}`,
+			},
+			dep: "left-pad",
+		},
+		{
+			name: "pnpm-workspace.yaml",
+			root: "pnpm-workspace.yaml",
+			body: "packages:\n  - 'packages/*'\n",
+			members: map[string]string{
+				"packages/a/package.json": `{"name":"a","dependencies":{"left-pad":"1.0.0"}}`,
+			},
+			dep: "left-pad",
+		},
+		{
+			name: "go.work",
+			root: "go.work",
+			body: "go 1.22\n\nuse ./mod\n",
+			members: map[string]string{
+				"mod/go.mod": "module example.com/m\n\ngo 1.22\n\nrequire github.com/pkg/errors v0.9.1\n",
+			},
+			dep: "github.com/pkg/errors",
+		},
+	} {
+		for _, size := range []struct {
+			name string
+			n    int
+			want bool
+		}{
+			{"exactly the limit", int(manifestByteLimit), true},
+			{"one byte over", int(manifestByteLimit) + 1, false},
+		} {
+			t.Run(tc.name+"/"+size.name, func(t *testing.T) {
+				dir := t.TempDir()
+				writeFile(t, dir, tc.root, tc.body+strings.Repeat(" ", size.n-len(tc.body)))
+				for name, content := range tc.members {
+					writeFile(t, dir, name, content)
+				}
+
+				data, err := json.Marshal(runOn(t, dir))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var output struct {
+					Dependencies []struct{ Name string }
+				}
+				if err := json.Unmarshal(data, &output); err != nil {
+					t.Fatal(err)
+				}
+				got := false
+				for _, dep := range output.Dependencies {
+					got = got || dep.Name == tc.dep
+				}
+				if got != size.want {
+					t.Errorf("%s reported = %v, want %v: %s", tc.dep, got, size.want, data)
+				}
+			})
+		}
+	}
+}
+
+func TestReadManifestEvidenceStopsAtTheByteLimit(t *testing.T) {
+	old := manifestByteLimit
+	manifestByteLimit = 1 << 10
+	t.Cleanup(func() { manifestByteLimit = old })
+
+	dir := t.TempDir()
+	writeFile(t, dir, "at-limit.toml", strings.Repeat("x", int(manifestByteLimit)))
+	writeFile(t, dir, "over-limit.toml", strings.Repeat("x", int(manifestByteLimit)+1))
+	e := New(loadKB(t), dir)
+
+	if data, ok := e.readManifestEvidence("at-limit.toml"); !ok || int64(len(data)) != manifestByteLimit {
+		t.Errorf("at the limit: ok = %v, len = %d, want true, %d", ok, len(data), manifestByteLimit)
+	}
+	if data, ok := e.readManifestEvidence("over-limit.toml"); ok || data != nil {
+		t.Errorf("one byte over: ok = %v, len = %d, want false, nil", ok, len(data))
+	}
+	if _, ok := e.readManifestEvidence("missing.toml"); ok {
+		t.Error("a missing file reported ok")
+	}
+}
+
 func TestReadEvidenceFileLimitReadsNoMoreThanTheLimit(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "big.txt", strings.Repeat("x", 100))

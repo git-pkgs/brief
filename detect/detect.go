@@ -40,6 +40,8 @@ const (
 	DefaultLineCountTimeout = 2 * time.Second
 	// contentGlobReadLimit bounds content inspected from each glob-matched file.
 	contentGlobReadLimit = 1 << 20
+	// evidenceFileReadLimit bounds regular files read during detection.
+	evidenceFileReadLimit = 1 << 20
 
 	microsPerMS       = 1000.0
 	scanReadBatchSize = 128
@@ -444,7 +446,7 @@ func (e *Engine) validateOptions() error {
 const selfModulePath = "github.com/git-pkgs/brief"
 
 func (e *Engine) detectSelf(report *brief.Report) {
-	data, err := e.readEvidenceFile("go.mod")
+	data, err := e.readEvidenceFileLimit("go.mod", evidenceFileReadLimit)
 	if err != nil {
 		return
 	}
@@ -983,7 +985,7 @@ func (e *Engine) contains(file string, patterns []string) bool {
 	}
 
 	for _, candidate := range files {
-		data, err := e.readEvidenceFile(candidate)
+		data, err := e.readEvidenceFileLimit(candidate, contentGlobReadLimit)
 		if err == nil && containsAny(string(data), patterns) {
 			return true
 		}
@@ -1519,7 +1521,7 @@ func dependencyKey(ecosystem, name string) string {
 // dot-separated key paths (e.g. "scripts.test" in package.json).
 func (e *Engine) hasKey(file string, keys []string) bool {
 	for _, candidate := range e.rootCandidates(file) {
-		data, err := e.readEvidenceFile(candidate)
+		data, err := e.readEvidenceFileLimit(candidate, evidenceFileReadLimit)
 		if err != nil {
 			continue
 		}
@@ -1596,7 +1598,7 @@ func (e *Engine) detectScripts() []brief.Script {
 		if !e.isTracked(filepath.FromSlash(src.Source.File)) {
 			continue
 		}
-		data, err := e.readEvidenceFile(src.Source.File)
+		data, err := e.readEvidenceFileLimit(src.Source.File, evidenceFileReadLimit)
 		if err != nil {
 			continue
 		}
@@ -1812,7 +1814,7 @@ func (e *Engine) inferStyle() *brief.StyleInfo {
 		if !exts[filepath.Ext(rel)] || !e.sourceEvidence(rel) {
 			continue
 		}
-		data, err := e.safeReadFile(rel)
+		data, err := e.safeReadFileLimit(rel, evidenceFileReadLimit)
 		if err != nil {
 			continue
 		}
@@ -2118,7 +2120,7 @@ func (e *Engine) parseSkill(rel string) brief.Skill {
 		Path:   rel,
 		Format: "claude",
 	}
-	data, err := e.safeReadFile(rel)
+	data, err := e.safeReadFileLimit(rel, evidenceFileReadLimit)
 	if err != nil {
 		return skill
 	}
@@ -2181,7 +2183,7 @@ func (e *Engine) detectPlatforms() *brief.PlatformInfo {
 
 	for _, rt := range e.KB.Runtimes {
 		for _, file := range rt.Runtime.Files {
-			data, err := e.readEvidenceFile(file)
+			data, err := e.readEvidenceFileLimit(file, evidenceFileReadLimit)
 			if err != nil {
 				continue
 			}
@@ -2222,7 +2224,7 @@ func (e *Engine) parseCIMatrices(platforms *brief.PlatformInfo) {
 }
 
 func (e *Engine) parseCIWorkflow(rel string, matrixKeys map[string]string, platforms *brief.PlatformInfo) {
-	data, err := e.safeReadFile(rel)
+	data, err := e.safeReadFileLimit(rel, evidenceFileReadLimit)
 	if err != nil {
 		return
 	}
@@ -2628,7 +2630,7 @@ func parseTokeiOutput(data []byte) *brief.LineCount {
 
 // detectLicenseType reads a license file and identifies its SPDX license type.
 func (e *Engine) detectLicenseType(path string) string {
-	data, err := e.safeReadFile(path)
+	data, err := e.safeReadFileLimit(path, evidenceFileReadLimit)
 	if err != nil || len(data) == 0 {
 		return ""
 	}

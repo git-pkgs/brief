@@ -6,11 +6,12 @@ docs = "https://www.lua.org/manual/"
 description = "Lightweight, embeddable scripting language"
 
 [detect]
-files = ["*.lua", "**/*.lua", ".luacheckrc"]
+files = ["*.lua", "**/*.lua", ".luacheckrc", "**/*-*.rockspec"]
 ecosystems = ["lua"]
 
 [taxonomy]
 role = ["language"]
+technology = ["lua"]
 
 [[security.sinks]]
 symbol = "loadstring"

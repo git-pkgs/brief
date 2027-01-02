@@ -252,7 +252,7 @@ type DepInfo struct {
 	Manifest string     `json:"manifest"` // project-relative source manifest or lockfile path
 	Name     string     `json:"name"`
 	Version  string     `json:"version,omitempty"`
-	PURL     string     `json:"purl"`
+	PURL     string     `json:"purl"`            // empty when the ecosystem has no Package URL type
 	Scope    string     `json:"scope,omitempty"` // "runtime", "development", "test", "build"
 	Direct   bool       `json:"direct"`
 	Source   *DepSource `json:"source,omitempty"`

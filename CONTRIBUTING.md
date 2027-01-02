@@ -85,6 +85,22 @@ Checks if a file contains a specific string. Useful for tools configured inside 
 "pyproject.toml" = ["[tool.ruff]"]
 ```
 
+Start a string with `\n` to match it only at the start of a line, including the first line of the file. In such a string a space stands for any number of spaces and tabs, including none, so this matches `#import "x"` as well as an indented `# import "x"`:
+
+```toml
+[detect.file_contains]
+"**/*.m" = ["\n # import \""]
+```
+
+`exclude_file_contains` drops a content match when the same file also has one of the given strings. `exclude_files_containing` does the same for an exact name in `files`:
+
+```toml
+[detect]
+files = ["DESCRIPTION"]
+[detect.exclude_files_containing]
+"DESCRIPTION" = ["\nName :"]
+```
+
 ### yaml_resources (high confidence)
 
 Matches Kubernetes-style YAML resources by API group and, optionally, kind.

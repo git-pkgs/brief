@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
@@ -138,9 +139,21 @@ func (e *Engine) sortLanguagesByFileCount(report *brief.Report) {
 
 	e.loadFileExts()
 
+	claims := make(map[string]int)
+	for _, lang := range report.Languages {
+		for _, ext := range e.languageExtensions(lang.Name) {
+			claims[ext]++
+		}
+	}
 	scores := make(map[string]int)
 	for _, lang := range report.Languages {
 		for _, ext := range e.languageExtensions(lang.Name) {
+			if claims[ext] > 1 {
+				if count, ok := e.countByContent(e.KB.ByName[lang.Name], ext); ok {
+					scores[lang.Name] += count
+					continue
+				}
+			}
 			scores[lang.Name] += e.fileExts[ext]
 		}
 	}
@@ -148,6 +161,27 @@ func (e *Engine) sortLanguagesByFileCount(report *brief.Report) {
 	sort.SliceStable(report.Languages, func(i, j int) bool {
 		return scores[report.Languages[i].Name] > scores[report.Languages[j].Name]
 	})
+}
+
+// countByContent counts the source files with extension ext whose content
+// belongs to the language. It reports false when the language does not use
+// content to recognise that extension.
+func (e *Engine) countByContent(tool *kb.ToolDef, ext string) (int, bool) {
+	for pattern, patterns := range tool.Detect.FileContains {
+		if patternExt, ok := extensionPattern(pattern); !ok || patternExt != ext {
+			continue
+		}
+		excluded := tool.Detect.ExcludeFileContains[pattern]
+		count := 0
+		e.matchGlobContent(pattern, e.sourceEvidence, func(content string) bool {
+			if containsAny(content, patterns) && !containsAny(content, excluded) {
+				count++
+			}
+			return false // visit every file
+		})
+		return count, true
+	}
+	return 0, false
 }
 
 // defaultSkipDirs are directories that should never be walked during detection.
@@ -636,7 +670,9 @@ func (e *Engine) matchTool(tool *kb.ToolDef) brief.Confidence {
 
 	for _, pattern := range tool.Detect.Files {
 		matches := false
-		if tool.Tool.Category == categoryLanguage && kb.HasGlobPattern(pattern) && !strings.HasSuffix(pattern, "/") {
+		if excluded := tool.Detect.ExcludeFilesContaining[pattern]; len(excluded) > 0 {
+			matches = e.fileExistsWithout(pattern, excluded)
+		} else if tool.Tool.Category == categoryLanguage && kb.HasGlobPattern(pattern) && !strings.HasSuffix(pattern, "/") {
 			matches = e.languageFileExists(pattern)
 		} else {
 			matches = e.exists(pattern)
@@ -653,7 +689,7 @@ func (e *Engine) matchTool(tool *kb.ToolDef) brief.Confidence {
 	}
 
 	for file, patterns := range tool.Detect.FileContains {
-		if e.contentSignalMatches(file, patterns, tool.Detect.ExcludeFileContains[file]) {
+		if e.contentSignalMatches(tool, file, patterns, tool.Detect.ExcludeFileContains[file]) {
 			best = brief.ConfidenceHigh
 		}
 	}
@@ -680,8 +716,31 @@ func (e *Engine) matchTool(tool *kb.ToolDef) brief.Confidence {
 	return best
 }
 
-func (e *Engine) contentSignalMatches(file string, patterns, excluded []string) bool {
-	return e.contains(file, patterns) && (len(excluded) == 0 || !e.contains(file, excluded))
+// contentSignalMatches reports whether one file has the wanted content without
+// the excluded content. Another file's content does not rule out a match.
+func (e *Engine) contentSignalMatches(tool *kb.ToolDef, file string, patterns, excluded []string) bool {
+	var evidence func(string) bool
+	if tool.Tool.Category == categoryLanguage {
+		// Tests and examples do not establish a language by name, so their
+		// content does not either.
+		evidence = e.languageEvidence
+	}
+	return e.matchContent(file, evidence, func(content string) bool {
+		return containsAny(content, patterns) && !containsAny(content, excluded)
+	})
+}
+
+// fileExistsWithout reports whether an exact file exists at an analysis root
+// with none of the excluded content.
+func (e *Engine) fileExistsWithout(file string, excluded []string) bool {
+	e.filesChecked++
+	return slices.ContainsFunc(e.rootCandidates(file), func(candidate string) bool {
+		if !e.exactFileExists(candidate) {
+			return false
+		}
+		data, err := e.readEvidenceFile(candidate)
+		return err == nil && !containsAny(string(data), excluded)
+	})
 }
 
 // exists checks if a file, directory, or glob pattern matches something at the project root.
@@ -969,8 +1028,17 @@ func readFileLimit(r io.Reader, limit int64) ([]byte, error) {
 // contains checks if an exact file or any regular file matching a glob contains
 // one of the given strings.
 func (e *Engine) contains(file string, patterns []string) bool {
+	return e.matchContent(file, nil, func(content string) bool {
+		return containsAny(content, patterns)
+	})
+}
+
+// matchContent reports whether match accepts the content of an exact file or of
+// any file matching a glob. Glob matches are limited to those accepted by
+// evidence when it is set.
+func (e *Engine) matchContent(file string, evidence, match func(string) bool) bool {
 	if kb.HasGlobPattern(file) {
-		return e.globContains(file, patterns)
+		return e.matchGlobContent(file, evidence, match)
 	}
 
 	files := e.rootCandidates(file)
@@ -984,34 +1052,63 @@ func (e *Engine) contains(file string, patterns []string) bool {
 
 	for _, candidate := range files {
 		data, err := e.readEvidenceFile(candidate)
-		if err == nil && containsAny(string(data), patterns) {
+		if err == nil && match(string(data)) {
 			return true
 		}
 	}
 	return false
 }
 
-func (e *Engine) globContains(pattern string, contentPatterns []string) bool {
+func (e *Engine) matchGlobContent(pattern string, evidence, match func(string) bool) bool {
 	e.loadProjectFiles()
 	for _, rel := range e.projectFiles {
-		if !e.matchesProjectPattern(pattern, rel) {
+		if !e.matchesProjectPattern(pattern, rel) || (evidence != nil && !evidence(rel)) {
 			continue
 		}
 		data, err := e.safeReadFileLimit(rel, contentGlobReadLimit)
-		if err == nil && containsAny(string(data), contentPatterns) {
+		if err == nil && match(string(data)) {
 			return true
 		}
 	}
 	return false
 }
 
+// containsAny reports whether content contains one of patterns. A pattern that
+// starts with a newline matches at the start of any line, as described on
+// lineStartsWith.
 func containsAny(content string, patterns []string) bool {
-	for _, p := range patterns {
-		if strings.Contains(content, p) {
+	return slices.ContainsFunc(patterns, func(pattern string) bool {
+		if start, ok := strings.CutPrefix(pattern, "\n"); ok {
+			return anyLineStartsWith(content, start)
+		}
+		return strings.Contains(content, pattern)
+	})
+}
+
+func anyLineStartsWith(content, pattern string) bool {
+	for line := range strings.SplitSeq(content, "\n") {
+		if lineStartsWith(line, pattern) {
 			return true
 		}
 	}
 	return false
+}
+
+// lineStartsWith reports whether line starts with pattern, in which a space
+// stands for any number of spaces and tabs, including none.
+func lineStartsWith(line, pattern string) bool {
+	for {
+		literal, rest, more := strings.Cut(pattern, " ")
+		var ok bool
+		if line, ok = strings.CutPrefix(line, literal); !ok {
+			return false
+		}
+		if !more {
+			return true
+		}
+		line = strings.TrimLeft(line, " \t")
+		pattern = rest
+	}
 }
 
 type yamlResource struct {
@@ -1065,6 +1162,10 @@ func (e *Engine) readManifestEvidence(file string) ([]byte, bool) {
 	return data, true
 }
 
+// ecosystemsWithoutPURL have no registered Package URL type, so their
+// dependencies are reported without one instead of being dropped.
+var ecosystemsWithoutPURL = map[string]bool{"alire": true}
+
 // loadDeps parses all manifest files in the project using the manifests library
 // and populates the dependency caches. Called lazily on first dependency check.
 func (e *Engine) loadDeps() {
@@ -1106,7 +1207,7 @@ func (e *Engine) loadDeps() {
 			// Include transitive deps from lockfiles and Go manifests.
 			// Go is special: go.mod acts as both manifest and lockfile,
 			// so indirect deps there are real pinned transitive deps.
-			if dep.PURL == "" {
+			if dep.PURL == "" && !ecosystemsWithoutPURL[result.Ecosystem] {
 				continue
 			}
 			isResolved := result.Kind == manifests.Lockfile || result.Ecosystem == "golang"
@@ -1920,7 +2021,7 @@ func (e *Engine) layoutDirsNamed(name string) []string {
 }
 
 // languageExtensions returns the file extensions a language tool definition
-// matches on, derived from its "*.ext" detection patterns.
+// matches on, derived from its "*.ext" name and content detection patterns.
 func (e *Engine) languageExtensions(name string) []string {
 	tool := e.KB.ByName[name]
 	if tool == nil {
@@ -1928,7 +2029,8 @@ func (e *Engine) languageExtensions(name string) []string {
 	}
 	seen := make(map[string]bool)
 	var exts []string
-	for _, pattern := range tool.Detect.Files {
+	patterns := slices.Concat(tool.Detect.Files, slices.Sorted(maps.Keys(tool.Detect.FileContains)))
+	for _, pattern := range patterns {
 		if ext, ok := extensionPattern(pattern); ok && !seen[ext] {
 			seen[ext] = true
 			exts = append(exts, ext)

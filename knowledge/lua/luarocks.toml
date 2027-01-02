@@ -1,0 +1,23 @@
+[tool]
+name = "LuaRocks"
+category = "package_manager"
+homepage = "https://luarocks.org"
+docs = "https://github.com/luarocks/luarocks/wiki"
+repo = "https://github.com/luarocks/luarocks"
+description = "Lua package manager"
+
+[detect]
+files = ["**/*.rockspec", "luarocks.lock"]
+ecosystems = ["lua"]
+
+[commands]
+run = "luarocks make"
+alternatives = ["luarocks make --only-deps"]
+
+[config]
+files = ["*.rockspec", "luarocks.lock"]
+lockfile = "luarocks.lock"
+
+[taxonomy]
+role = ["package-manager"]
+technology = ["lua"]

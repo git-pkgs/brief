@@ -6,8 +6,9 @@ docs = "https://learn.adacore.com"
 description = "Strongly typed language for safety-critical systems"
 
 [detect]
-files = ["*.adb", "**/*.adb", "*.ads", "**/*.ads", "*.gpr"]
+files = ["alire.toml", "*.adb", "**/*.adb", "*.ads", "**/*.ads", "*.gpr"]
 ecosystems = ["ada"]
 
 [taxonomy]
 role = ["language"]
+technology = ["ada"]

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -44,9 +45,12 @@ type DetectInfo struct {
 	DevDependencies     []string            `toml:"dev_dependencies"`
 	FileContains        map[string][]string `toml:"file_contains"`
 	ExcludeFileContains map[string][]string `toml:"exclude_file_contains"`
-	KeyExists           map[string][]string `toml:"key_exists"`
-	YAMLResources       []YAMLResourceInfo  `toml:"yaml_resources"`
-	Ecosystems          []string            `toml:"ecosystems"`
+	// ExcludeFilesContaining drops the match of an exact name in Files when the
+	// file has one of these strings. FileContains is not affected.
+	ExcludeFilesContaining map[string][]string `toml:"exclude_files_containing"`
+	KeyExists              map[string][]string `toml:"key_exists"`
+	YAMLResources          []YAMLResourceInfo  `toml:"yaml_resources"`
+	Ecosystems             []string            `toml:"ecosystems"`
 }
 
 // YAMLResourceInfo identifies Kubernetes-style YAML resources by API group and
@@ -458,6 +462,7 @@ func (base *KnowledgeBase) Validate() error {
 func validateToolPaths(tool *ToolDef) error {
 	total := len(tool.Detect.Files) + len(tool.Detect.ExcludeFiles) +
 		len(tool.Detect.FileContains) + len(tool.Detect.ExcludeFileContains) +
+		len(tool.Detect.ExcludeFilesContaining) +
 		len(tool.Detect.KeyExists) + len(tool.Detect.YAMLResources) + len(tool.Config.Files)
 	if tool.Config.Lockfile != "" {
 		total++
@@ -497,13 +502,18 @@ func validateToolPaths(tool *ToolDef) error {
 		}
 	}
 	for pattern := range tool.Detect.FileContains {
-		if err := validateContentPath(tool.Source, "detect.file_contains", pattern); err != nil {
+		if err := validateContentPath(tool, "detect.file_contains", pattern); err != nil {
 			return err
 		}
 	}
 	for pattern := range tool.Detect.ExcludeFileContains {
-		if err := validateContentPath(tool.Source, "detect.exclude_file_contains", pattern); err != nil {
+		if err := validateContentPath(tool, "detect.exclude_file_contains", pattern); err != nil {
 			return err
+		}
+	}
+	for file := range tool.Detect.ExcludeFilesContaining {
+		if HasGlobPattern(file) || strings.HasSuffix(file, "/") || !slices.Contains(tool.Detect.Files, file) {
+			return fmt.Errorf("%s: detect.exclude_files_containing %q must be an exact file listed in detect.files", tool.Source, file)
 		}
 	}
 	return validateYAMLResources(tool.Source, tool.Detect.YAMLResources)
@@ -528,7 +538,10 @@ func validateYAMLResources(source string, resources []YAMLResourceInfo) error {
 	return nil
 }
 
-func validateContentPath(source, field, pattern string) error {
+// validateContentPath keeps content checks to named files. Languages may also
+// check every file of one extension, because some extensions are shared.
+func validateContentPath(tool *ToolDef, field, pattern string) error {
+	source := tool.Source
 	if err := validatePathPattern(pattern); err != nil {
 		return fmt.Errorf("%s: %s pattern %q: %w", source, field, pattern, err)
 	}
@@ -538,7 +551,11 @@ func validateContentPath(source, field, pattern string) error {
 	if !HasGlobPattern(pattern) {
 		return nil
 	}
-	if HasGlobPattern(path.Base(pattern)) {
+	base := path.Base(pattern)
+	if ext, ok := strings.CutPrefix(base, "*."); ok && tool.Tool.Category == "language" && !HasGlobPattern(ext) {
+		return nil
+	}
+	if HasGlobPattern(base) {
 		return fmt.Errorf("%s: %s pattern %q must name a specific file", source, field, pattern)
 	}
 	return nil

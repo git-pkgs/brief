@@ -9,6 +9,13 @@ description = "Statistical computing and graphics language"
 files = ["DESCRIPTION", "NAMESPACE", "*.R", "**/*.R", "*.Rmd"]
 ecosystems = ["r"]
 
+# Octave packages have a DESCRIPTION too, with Name instead of Package.
+[detect.exclude_files_containing]
+"DESCRIPTION" = ["\nName :", "\nname :"]
+
+[detect.file_contains]
+"DESCRIPTION" = ["\nPackage:"]
+
 [taxonomy]
 role = ["language"]
 

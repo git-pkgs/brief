@@ -1,0 +1,5 @@
+name = "hello"
+description = "Hello"
+version = "1.0.0"
+[[depends-on]]
+gnatcoll = "^23.0.0"

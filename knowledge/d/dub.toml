@@ -2,7 +2,7 @@
 name = "DUB"
 category = "package_manager"
 homepage = "https://code.dlang.org"
-docs = "https://dub.pm/dub-guide/getting-started"
+docs = "https://dub.pm/"
 description = "D language package and build manager"
 
 [detect]
@@ -19,3 +19,4 @@ lockfile = "dub.selections.json"
 
 [taxonomy]
 role = ["package-manager"]
+technology = ["d"]

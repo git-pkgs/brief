@@ -12,6 +12,7 @@ ecosystems = ["d"]
 
 [taxonomy]
 role = ["language"]
+technology = ["d"]
 
 [[security.sinks]]
 symbol = "std.process.execute"

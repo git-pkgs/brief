@@ -497,12 +497,12 @@ func validateToolPaths(tool *ToolDef) error {
 		}
 	}
 	for pattern := range tool.Detect.FileContains {
-		if err := validateContentPath(tool.Source, "detect.file_contains", pattern); err != nil {
+		if err := validateContentPath(tool, "detect.file_contains", pattern); err != nil {
 			return err
 		}
 	}
 	for pattern := range tool.Detect.ExcludeFileContains {
-		if err := validateContentPath(tool.Source, "detect.exclude_file_contains", pattern); err != nil {
+		if err := validateContentPath(tool, "detect.exclude_file_contains", pattern); err != nil {
 			return err
 		}
 	}
@@ -528,7 +528,10 @@ func validateYAMLResources(source string, resources []YAMLResourceInfo) error {
 	return nil
 }
 
-func validateContentPath(source, field, pattern string) error {
+// validateContentPath keeps content checks to named files. Languages may also
+// check every file of one extension, because some extensions are shared.
+func validateContentPath(tool *ToolDef, field, pattern string) error {
+	source := tool.Source
 	if err := validatePathPattern(pattern); err != nil {
 		return fmt.Errorf("%s: %s pattern %q: %w", source, field, pattern, err)
 	}
@@ -538,7 +541,11 @@ func validateContentPath(source, field, pattern string) error {
 	if !HasGlobPattern(pattern) {
 		return nil
 	}
-	if HasGlobPattern(path.Base(pattern)) {
+	base := path.Base(pattern)
+	if ext, ok := strings.CutPrefix(base, "*."); ok && tool.Tool.Category == "language" && !HasGlobPattern(ext) {
+		return nil
+	}
+	if HasGlobPattern(base) {
 		return fmt.Errorf("%s: %s pattern %q must name a specific file", source, field, pattern)
 	}
 	return nil

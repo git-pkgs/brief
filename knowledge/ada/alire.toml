@@ -19,3 +19,4 @@ files = ["alire.toml"]
 
 [taxonomy]
 role = ["package-manager"]
+technology = ["ada"]

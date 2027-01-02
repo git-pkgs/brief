@@ -226,6 +226,19 @@ func TestValidateRejectsExtensionContentGlob(t *testing.T) {
 	}
 }
 
+func TestValidateLanguageExtensionContentGlob(t *testing.T) {
+	for pattern, valid := range map[string]bool{"**/*.m": true, "**/*": false, "**/*.*": false, "**/a*": false} {
+		base := &kb.KnowledgeBase{Tools: []*kb.ToolDef{{
+			Source: "knowledge/example.toml",
+			Tool:   kb.ToolInfo{Category: "language"},
+			Detect: kb.DetectInfo{FileContains: map[string][]string{pattern: {"marker"}}},
+		}}}
+		if err := base.Validate(); (err == nil) != valid {
+			t.Errorf("Validate(%q) = %v, want valid %t", pattern, err, valid)
+		}
+	}
+}
+
 func TestValidateYAMLResources(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		base := &kb.KnowledgeBase{Tools: []*kb.ToolDef{{

@@ -85,6 +85,13 @@ Checks if a file contains a specific string. Useful for tools configured inside 
 "pyproject.toml" = ["[tool.ruff]"]
 ```
 
+Start a string with `\n` to match it only at the start of a line, including the first line of the file:
+
+```toml
+[detect.file_contains]
+"DESCRIPTION" = ["\nPackage:"]
+```
+
 ### yaml_resources (high confidence)
 
 Matches Kubernetes-style YAML resources by API group and, optionally, kind.

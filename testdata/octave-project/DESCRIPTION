@@ -1,0 +1,9 @@
+Name: hello
+Version: 1.0.0
+Date: 2026-09-22
+Author: Example
+Maintainer: Example
+Title: Hello world
+Description: A sample Octave package.
+Depends: octave (>= 4.0.0)
+License: GPL-3.0-or-later

@@ -1,0 +1,22 @@
+[tool]
+name = "Octave Pkg"
+category = "package_manager"
+homepage = "https://packages.octave.org"
+docs = "https://docs.octave.org/latest/Packages.html"
+description = "Octave package manager"
+
+[detect]
+ecosystems = ["octave"]
+
+[detect.file_contains]
+"DESCRIPTION" = ["\nName:", "\nname:"]
+
+[detect.exclude_file_contains]
+"DESCRIPTION" = ["\nPackage:"]
+
+[config]
+files = ["DESCRIPTION"]
+
+[taxonomy]
+role = ["package-manager"]
+technology = ["octave"]

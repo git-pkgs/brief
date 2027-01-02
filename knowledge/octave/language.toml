@@ -1,0 +1,32 @@
+[tool]
+name = "Octave"
+category = "language"
+homepage = "https://octave.org"
+docs = "https://docs.octave.org/latest/"
+description = "Numerical computing language largely compatible with MATLAB"
+
+[detect]
+files = [".octaverc"]
+ecosystems = ["octave"]
+
+# These keywords and comment headers are not valid or not used in MATLAB.
+[detect.file_contains]
+"DESCRIPTION" = ["\nName:", "\nname:"]
+"**/*.m" = [
+    "-*- texinfo -*-",
+    "\nendfunction",
+    "\nendif",
+    "\nendfor",
+    "\nendwhile",
+    "\nend_try_catch",
+    "\nend_unwind_protect",
+    "\npkg load ",
+]
+
+[detect.exclude_file_contains]
+"DESCRIPTION" = ["\nPackage:"]
+
+[taxonomy]
+role = ["language"]
+domain = ["scientific-computing"]
+technology = ["octave"]

@@ -239,6 +239,21 @@ func TestValidateLanguageExtensionContentGlob(t *testing.T) {
 	}
 }
 
+func TestValidateExcludeFilesContaining(t *testing.T) {
+	for file, valid := range map[string]bool{"DESCRIPTION": true, "OTHER": false, "*.txt": false, "config/": false} {
+		base := &kb.KnowledgeBase{Tools: []*kb.ToolDef{{
+			Source: "knowledge/example.toml",
+			Detect: kb.DetectInfo{
+				Files:                  []string{"DESCRIPTION", "*.txt", "config/"},
+				ExcludeFilesContaining: map[string][]string{file: {"marker"}},
+			},
+		}}}
+		if err := base.Validate(); (err == nil) != valid {
+			t.Errorf("Validate(%q) = %v, want valid %t", file, err, valid)
+		}
+	}
+}
+
 func TestValidateYAMLResources(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		base := &kb.KnowledgeBase{Tools: []*kb.ToolDef{{

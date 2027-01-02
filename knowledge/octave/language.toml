@@ -11,15 +11,15 @@ ecosystems = ["octave"]
 
 # These keywords and comment headers are not valid or not used in MATLAB.
 [detect.file_contains]
-"DESCRIPTION" = ["\nName:", "\nname:"]
+"DESCRIPTION" = ["\nName :", "\nname :"]
 "**/*.m" = [
     "-*- texinfo -*-",
-    "\nendfunction",
-    "\nendif",
-    "\nendfor",
-    "\nendwhile",
-    "\nend_try_catch",
-    "\nend_unwind_protect",
+    "\n endfunction",
+    "\n endif",
+    "\n endfor",
+    "\n endwhile",
+    "\n end_try_catch",
+    "\n end_unwind_protect",
     "\npkg load ",
 ]
 

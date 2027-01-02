@@ -6,13 +6,15 @@ docs = "https://cran.r-project.org/manuals.html"
 description = "Statistical computing and graphics language"
 
 [detect]
-files = ["NAMESPACE", "*.R", "**/*.R", "*.Rmd"]
+files = ["DESCRIPTION", "NAMESPACE", "*.R", "**/*.R", "*.Rmd"]
 ecosystems = ["r"]
 
-# Octave packages have a DESCRIPTION too, with Name instead of Package. R
-# projects that are not packages can leave Package out.
+# Octave packages have a DESCRIPTION too, with Name instead of Package.
+[detect.exclude_files_containing]
+"DESCRIPTION" = ["\nName :", "\nname :"]
+
 [detect.file_contains]
-"DESCRIPTION" = ["\nPackage:", "\nType:", "\nImports:", "\nSuggests:", "\nLinkingTo:", "\nRemotes:"]
+"DESCRIPTION" = ["\nPackage:"]
 
 [taxonomy]
 role = ["language"]

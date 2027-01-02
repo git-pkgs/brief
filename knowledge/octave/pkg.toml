@@ -9,7 +9,7 @@ description = "Octave package manager"
 ecosystems = ["octave"]
 
 [detect.file_contains]
-"DESCRIPTION" = ["\nName:", "\nname:"]
+"DESCRIPTION" = ["\nName :", "\nname :"]
 
 [detect.exclude_file_contains]
 "DESCRIPTION" = ["\nPackage:"]

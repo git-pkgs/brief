@@ -12,13 +12,14 @@ ecosystems = ["objc"]
 # MATLAB and Octave use .m as well.
 [detect.file_contains]
 "**/*.m" = [
-    "\n#import ",
-    "\n#include <",
-    "\n#include \"",
-    "\n@import ",
-    "\n@interface ",
-    "\n@implementation ",
-    "\n@protocol ",
+    "\n # import <",
+    "\n # import \"",
+    "\n # include <",
+    "\n # include \"",
+    "\n @import ",
+    "\n @interface ",
+    "\n @implementation ",
+    "\n @protocol ",
     "@autoreleasepool",
 ]
 
